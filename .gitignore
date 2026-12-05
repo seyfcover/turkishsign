@@ -1,0 +1,91 @@
+# --- Python ---------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# --- environment ----------------------------------------------------------
+.env
+.env.*
+!.env.example
+deploy/.env
+
+# --- editors / OS ---------------------------------------------------------
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- local working directory ----------------------------------------------
+# Superseded trees kept on disk for reference only; see docs/migration.md.
+old/
+notlar/
+
+# --- datasets -------------------------------------------------------------
+# AUTSL is redistributed under its own terms: download it yourself.
+# See data/README.md.
+data/AUTSL/
+data/grouped_videos/
+data/grouped_videos_train/
+data/holistic_cache_T50/
+data/*.npz
+# The field-study CSVs are tracked on purpose; nothing else in data/ is.
+!data/field-study/
+!data/field-study/*.csv
+!data/README.md
+
+# --- model artefacts ------------------------------------------------------
+# Training outputs. The four deployed checkpoints under serve/models/ are
+# tracked (see the negation below) so a clone can serve predictions at once.
+# V4 and Run1 are not deployed, so they stay out of serve/models/, which the
+# registry scans. Both are tracked here anyway: the paper reports V4's accuracy
+# and should let a reader reproduce it, and Section 4.2 withdraws Run1 on the
+# grounds that this file holds the full architecture rather than the
+# single-layer BiLSTM it was reported as, which is only checkable against it.
+ml/checkpoints/*
+!ml/checkpoints/autsl_v4/
+!ml/checkpoints/autsl_t50_full_run1/
+ml/checkpoints/autsl_v4/*
+ml/checkpoints/autsl_t50_full_run1/*
+!ml/checkpoints/autsl_v4/best_model_v4.pt
+!ml/checkpoints/autsl_t50_full_run1/best_autsl_model.pt
+*.pt.backup
+*_backup_*.pt
+!serve/models/**/*.pt
+
+# --- release assets -------------------------------------------------------
+# 226 sample sign videos, ~36 MB. Fetched with `make samples`.
+web/samples/*.mp4
+*.zip
+
+# --- logs -----------------------------------------------------------------
+*.log
+logs/
+
+# --- revision work ---------------------------------------------------------
+# Manuscript and reviewer correspondence: not part of the public repository.
+hakem ve düzeltilecekler yapılacaklar/
+
+# Per-sample probability matrices, ~3.4 MB each. The test-split matrices are
+# tracked (see the negations below): Table 1 and the three McNemar tests are
+# computed directly from them, and the Data Availability Statement undertakes
+# to publish them. The validation matrices and the per-seed ablation matrices
+# are not tracked; ml/scripts/revision/ regenerates them, and the metrics,
+# histories and summary tables derived from them are tracked already.
+ml/results/revision/**/*.npy
+ml/results/revision/*.npy
+!ml/results/revision/_labels_test.npy
+!ml/results/revision/_prob_test_*.npy
+!ml/results/revision/_released_v3_test_*.npy

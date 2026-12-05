@@ -1,0 +1,84 @@
+# Production stack as deployed at turkishsign.com.
+#
+#   cd deploy && cp .env.example .env   # fill in TUNNEL_TOKEN and the password
+#   docker compose -f docker-compose.prod.yml up -d
+#
+# Topology:
+#
+#   internet -> Cloudflare edge -> cloudflared (outbound tunnel) -> nginx -> api
+#                                                                      |
+#                                                                 postgres
+#
+# No port is published to the host: cloudflared dials out to Cloudflare, so the
+# machine needs no inbound firewall rule, no public IP and no certificate of
+# its own -- TLS terminates at the Cloudflare edge.
+
+name: turkishsign
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: turkishsign-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-autsl_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+      POSTGRES_DB: ${POSTGRES_DB:-autsl_db}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-autsl_user} -d ${POSTGRES_DB:-autsl_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    image: ${IMAGE:-turkishsign/api}:${TAG:-latest}
+    container_name: turkishsign-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    expose:
+      - "8080"
+    environment:
+      DATABASE_URL: >-
+        postgresql+asyncpg://${POSTGRES_USER:-autsl_user}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-autsl_db}
+      FORCE_CPU: ${FORCE_CPU:-1}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://${DOMAIN:?set DOMAIN in deploy/.env}}
+    volumes:
+      - ../web/samples:/app/web/samples:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 4G
+        reservations:
+          cpus: "1.0"
+          memory: 2G
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:alpine
+    container_name: turkishsign-nginx
+    depends_on:
+      - api
+    expose:
+      - "80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ../web:/usr/share/nginx/html:ro
+    restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: turkishsign-cloudflared
+    depends_on:
+      - nginx
+    # The token encodes the tunnel and its public hostname routes, which are
+    # configured in the Cloudflare Zero Trust dashboard.
+    command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in deploy/.env}
+    restart: unless-stopped
+
+volumes:
+  postgres_data:

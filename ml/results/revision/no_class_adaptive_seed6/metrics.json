@@ -1,0 +1,16 @@
+{
+  "config": "no_class_adaptive",
+  "label": "w/o class-adaptive policy (augmentation + loss)",
+  "seed": 6,
+  "params": 960098,
+  "input_dim": 300,
+  "test_top1": 0.865847140566542,
+  "test_top5": 0.9796900053447354,
+  "test_loss": 0.6156576451358153,
+  "best_val_acc": 0.8712086917157085,
+  "best_epoch": 49,
+  "epochs_to_70pct_val": 9,
+  "epochs": 50,
+  "minutes": 9.8,
+  "device": "cuda"
+}

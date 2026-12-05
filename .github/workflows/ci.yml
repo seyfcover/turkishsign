@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests and lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        # CPU torch only: the suite never runs a real model.
+        run: |
+          python -m pip install --upgrade pip
+          pip install --extra-index-url https://download.pytorch.org/whl/cpu \
+            -r serve/requirements-dev.txt
+
+      - name: Lint
+        run: |
+          ruff check serve ml
+          ruff format --check serve ml
+
+      - name: Test
+        working-directory: serve
+        run: python -m pytest tests -v
+
+      - name: Check the label table is in step
+        run: diff data/SignList_ClassId_TR_EN.csv serve/app/data/labels.csv
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build the API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: serve/Dockerfile
+          push: false
+          load: true
+          tags: turkishsign/api:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Start the stack and probe it
+        run: |
+          docker network create ts-ci
+          docker run -d --name pg --network ts-ci \
+            -e POSTGRES_USER=autsl_user -e POSTGRES_PASSWORD=autsl_password \
+            -e POSTGRES_DB=autsl_db postgres:16-alpine
+          for i in $(seq 1 30); do
+            docker exec pg pg_isready -U autsl_user -d autsl_db && break
+            sleep 2
+          done
+          docker run -d --name api --network ts-ci -p 8080:8080 \
+            -e DATABASE_URL=postgresql+asyncpg://autsl_user:autsl_password@pg:5432/autsl_db \
+            -e FORCE_CPU=1 turkishsign/api:ci
+
+          for i in $(seq 1 45); do
+            if curl -fsS localhost:8080/api/health > /dev/null; then break; fi
+            sleep 2
+          done
+
+          echo "--- health ---"
+          curl -s localhost:8080/api/health | tee /tmp/health.json
+          echo
+
+          python - <<'PY'
+          import json, sys
+          health = json.load(open("/tmp/health.json"))
+          assert health["database"] == "up", health
+          assert health["models_loaded"] == 4, health
+          assert health["status"] == "ok", health
+          print("health OK:", health["models_loaded"], "models on", health["device"])
+          PY
+
+      - name: Predict end to end
+        run: |
+          pip install numpy
+          python serve/scripts/smoke_test.py --url http://localhost:8080
+
+      - name: Logs on failure
+        if: failure()
+        run: docker logs api || true

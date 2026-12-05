@@ -1,0 +1,16 @@
+{
+  "config": "full",
+  "label": "Full model (V3)",
+  "seed": 4,
+  "params": 960098,
+  "input_dim": 300,
+  "test_top1": 0.8580972741849279,
+  "test_top5": 0.9770176376269375,
+  "test_loss": 0.6654220436550856,
+  "best_val_acc": 0.854232684472612,
+  "best_epoch": 49,
+  "epochs_to_70pct_val": 12,
+  "epochs": 50,
+  "minutes": 9.3,
+  "device": "cuda"
+}

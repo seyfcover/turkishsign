@@ -1,0 +1,16 @@
+{
+  "config": "no_wloss",
+  "label": "w/o weighted loss",
+  "seed": 6,
+  "params": 960098,
+  "input_dim": 300,
+  "test_top1": 0.8583645109567076,
+  "test_top5": 0.9780865847140566,
+  "test_loss": 0.6412087700253563,
+  "best_val_acc": 0.8587596197374378,
+  "best_epoch": 48,
+  "epochs_to_70pct_val": 9,
+  "epochs": 50,
+  "minutes": 10.3,
+  "device": "cuda"
+}

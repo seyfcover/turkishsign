@@ -1,0 +1,16 @@
+{
+  "config": "no_attn",
+  "label": "w/o attention",
+  "seed": 1,
+  "params": 894050,
+  "input_dim": 300,
+  "test_top1": 0.8180117584179583,
+  "test_top5": 0.967129877071085,
+  "test_loss": 0.8147170172216802,
+  "best_val_acc": 0.8266183793571752,
+  "best_epoch": 48,
+  "epochs_to_70pct_val": 17,
+  "epochs": 50,
+  "minutes": 9.2,
+  "device": "cuda"
+}

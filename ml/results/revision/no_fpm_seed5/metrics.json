@@ -1,0 +1,16 @@
+{
+  "config": "no_fpm",
+  "label": "w/o FPM",
+  "seed": 5,
+  "params": 696034,
+  "input_dim": 300,
+  "test_top1": 0.8637092463923036,
+  "test_top5": 0.978888295029396,
+  "test_loss": 0.5778137350834225,
+  "best_val_acc": 0.8714350384789498,
+  "best_epoch": 47,
+  "epochs_to_70pct_val": 10,
+  "epochs": 50,
+  "minutes": 9.8,
+  "device": "cuda"
+}

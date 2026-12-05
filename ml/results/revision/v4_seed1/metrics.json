@@ -1,0 +1,16 @@
+{
+  "config": "v4",
+  "label": "V4 class-adaptive policy",
+  "seed": 1,
+  "params": 960098,
+  "input_dim": 300,
+  "test_top1": 0.8455371459112774,
+  "test_top5": 0.9732763228220203,
+  "test_loss": 0.6313772427086395,
+  "best_val_acc": 0.8474422815753735,
+  "best_epoch": 48,
+  "epochs_to_70pct_val": 10,
+  "epochs": 50,
+  "minutes": 9.0,
+  "device": "cuda"
+}

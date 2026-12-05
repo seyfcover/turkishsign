@@ -1,0 +1,16 @@
+{
+  "config": "no_mask",
+  "label": "w/o detection mask",
+  "seed": 5,
+  "params": 912098,
+  "input_dim": 225,
+  "test_top1": 0.8466060929983966,
+  "test_top5": 0.9732763228220203,
+  "test_loss": 0.7020513311482445,
+  "best_val_acc": 0.8433680398370303,
+  "best_epoch": 49,
+  "epochs_to_70pct_val": 9,
+  "epochs": 50,
+  "minutes": 10.5,
+  "device": "cuda"
+}

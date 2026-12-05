@@ -1,0 +1,22 @@
+# Training and evaluation. Heavier than the serving requirements: landmark
+# extraction needs MediaPipe and OpenCV, which the deployed container does not.
+#
+#   pip install -r ml/requirements.txt
+#
+# For CUDA training, install torch from the matching index first:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu121
+
+torch==2.5.1
+numpy==2.2.1
+
+# --- landmark extraction ---
+mediapipe==0.10.18
+opencv-python==4.10.0.84
+
+# --- metrics and figures ---
+scikit-learn==1.6.0
+matplotlib==3.10.0
+seaborn==0.13.2
+
+# --- utilities ---
+tqdm==4.67.1

@@ -1,0 +1,1744 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>İstatistikler — TurkishSign</title>
+    <meta name="description" content="Saha kullanımından toplanan geri bildirimlere dayalı model ve işaret bazında doğruluk.">
+    <meta name="theme-color" content="#4f46e5">
+    <meta name="robots" content="noindex">
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/logo32.png">
+    <link rel="icon" type="image/png" sizes="64x64" href="/assets/logo64.png">
+    <link rel="apple-touch-icon" sizes="256x256" href="/assets/logo256.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            400: '#818cf8',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="/js/config.js"></script>
+    <style>
+        .gradient-border {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(168, 85, 247, 0.1) 100%);
+            border: 1px solid rgba(99, 102, 241, 0.2);
+        }
+        .glass {
+            background: rgba(17, 24, 39, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        body {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            min-height: 100vh;
+        }
+        .sortable { cursor: pointer; user-select: none; }
+        .sortable:hover { color: #e5e7eb; }
+        .th-inner { display: inline-flex; align-items: center; gap: 4px; }
+        .sort-icon { opacity: 0.4; font-size: 10px; }
+        .sort-asc .sort-icon { opacity: 1; }
+        .sort-desc .sort-icon { opacity: 1; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .animate-spin { animation: spin 1s linear infinite; }
+
+        /* Label compare animation */
+        @keyframes lcExplode {
+            from { opacity: 0; transform: scale(0.35); }
+            to   { opacity: 1; transform: scale(1); }
+        }
+        @keyframes lcCollapse {
+            from { opacity: 1; transform: scale(1); }
+            to   { opacity: 0; transform: scale(0.35); }
+        }
+        .lc-card { animation-fill-mode: both; animation-timing-function: cubic-bezier(0.34,1.4,0.64,1); animation-duration: 0.38s; transform-origin: top center; }
+        .lc-card:nth-child(1) { animation-delay: 0ms; }
+        .lc-card:nth-child(2) { animation-delay: 60ms; }
+        .lc-card:nth-child(3) { animation-delay: 120ms; }
+        .lc-card:nth-child(4) { animation-delay: 180ms; }
+        .lc-card.exploding  { animation-name: lcExplode; }
+        .lc-card.collapsing { animation-name: lcCollapse; animation-timing-function: cubic-bezier(0.4,0,0.2,1); animation-duration: 0.25s; animation-delay: 0ms !important; }
+        /* Heatmap matrix sticky column */
+        #mlMatrix tbody td:first-child,
+        #mlMatrix thead th:first-child {
+            position: sticky; left: 0; z-index: 2;
+        }
+    </style>
+</head>
+<body class="text-white">
+    <div class="min-h-screen p-4">
+        <!-- Header -->
+        <header class="mb-8">
+            <div class="max-w-7xl mx-auto">
+                <div class="flex items-center justify-between flex-wrap gap-4">
+                    <div>
+                        <h1 class="text-3xl font-bold text-brand-400">
+                            Performans İstatistikleri
+                        </h1>
+                        <p class="text-gray-400 mt-1">AUTSL İşaret Tanıma Modelleri</p>
+                        <p id="lastUpdated" class="text-xs text-gray-600 mt-1">—</p>
+                    </div>
+                    <div class="flex gap-3">
+                        <button onclick="refreshStats()" id="refreshBtn"
+                            class="px-4 py-2 bg-brand-500 hover:bg-brand-600 rounded-lg transition-colors flex items-center gap-2 text-sm font-medium">
+                            <svg id="refreshIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                            </svg>
+                            Yenile
+                        </button>
+                        <a href="index.html" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors flex items-center gap-2 text-sm font-medium">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                            </svg>
+                            Ana Sayfa
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Tabs -->
+                <div class="mt-6 border-b border-gray-700">
+                    <nav class="flex space-x-8">
+                        <button onclick="switchTab('models')" id="modelsTab"
+                            class="py-2 px-1 border-b-2 border-brand-500 text-brand-400 font-medium text-sm">
+                            Model Performansları
+                        </button>
+                        <button onclick="switchTab('labels')" id="labelsTab"
+                            class="py-2 px-1 border-b-2 border-transparent text-gray-400 hover:text-gray-300 font-medium text-sm">
+                            Etiket Performansları
+                        </button>
+                        <button onclick="switchTab('model-labels')" id="modelLabelsTab"
+                            class="py-2 px-1 border-b-2 border-transparent text-gray-400 hover:text-gray-300 font-medium text-sm">
+                            Model-Etiket Analizi
+                        </button>
+                    </nav>
+                </div>
+            </div>
+        </header>
+
+        <!-- Loading State -->
+        <div id="loadingState" class="max-w-7xl mx-auto">
+            <div class="glass rounded-2xl p-12 text-center">
+                <div class="relative inline-flex items-center justify-center w-12 h-12 mb-4">
+                    <div class="w-12 h-12 border-2 border-brand-500/20 rounded-full"></div>
+                    <div class="absolute w-12 h-12 border-2 border-brand-400 border-t-transparent rounded-full animate-spin"></div>
+                </div>
+                <p class="text-gray-400">İstatistikler yükleniyor...</p>
+            </div>
+        </div>
+
+        <!-- Stats Content -->
+        <div id="statsContent" class="hidden max-w-7xl mx-auto">
+
+            <!-- ===== MODELS TAB ===== -->
+            <div id="modelsContent">
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                    <div class="glass rounded-xl p-6 gradient-border">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-sm font-medium text-gray-400">Toplam Model</h3>
+                            <svg class="w-5 h-5 text-brand-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                            </svg>
+                        </div>
+                        <p id="totalModels" class="text-3xl font-bold text-white">-</p>
+                    </div>
+                    <div class="glass rounded-xl p-6 gradient-border">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-sm font-medium text-gray-400">Toplam Geri Bildirim</h3>
+                            <svg class="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        </div>
+                        <p id="totalFeedbacks" class="text-3xl font-bold text-white">-</p>
+                    </div>
+                    <div class="glass rounded-xl p-6 gradient-border" style="background:rgba(168,85,247,0.07);border:1px solid rgba(168,85,247,0.2);">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-sm font-medium text-gray-400">Ensemble Başarı</h3>
+                            <svg class="w-5 h-5 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                            </svg>
+                        </div>
+                        <p id="ensembleAccuracy" class="text-3xl font-bold text-purple-400">-</p>
+                    </div>
+                    <div class="glass rounded-xl p-6 gradient-border">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-sm font-medium text-gray-400">Ortalama Başarı</h3>
+                            <svg class="w-5 h-5 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                            </svg>
+                        </div>
+                        <p id="avgAccuracy" class="text-3xl font-bold text-white">-</p>
+                    </div>
+                </div>
+
+                <!-- Model Stats Table -->
+                <div class="glass rounded-2xl p-6 gradient-border mb-8">
+                    <h2 class="text-xl font-bold mb-6 flex items-center gap-2">
+                        <svg class="w-6 h-6 text-brand-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                        </svg>
+                        Model Detayları
+                    </h2>
+                    <div class="overflow-x-auto">
+                        <table class="w-full">
+                            <thead>
+                                <tr class="border-b border-gray-700">
+                                    <th class="text-left py-3 px-4 text-sm font-medium text-gray-400 sortable" onclick="sortModelTable('model_name')">
+                                        <span class="th-inner">Model Adı <span class="sort-icon">↕</span></span>
+                                    </th>
+                                    <th class="text-center py-3 px-4 text-sm font-medium text-gray-400 sortable" onclick="sortModelTable('total_feedbacks')">
+                                        <span class="th-inner">Geri Bildirim <span class="sort-icon">↕</span></span>
+                                    </th>
+                                    <th class="text-center py-3 px-4 text-sm font-medium text-gray-400 sortable" onclick="sortModelTable('correct_count')">
+                                        <span class="th-inner">Doğru <span class="sort-icon">↕</span></span>
+                                    </th>
+                                    <th class="text-center py-3 px-4 text-sm font-medium text-gray-400 sortable" onclick="sortModelTable('accuracy')">
+                                        <span class="th-inner">Başarı Oranı <span class="sort-icon">↕</span></span>
+                                    </th>
+                                    <th class="text-center py-3 px-4 text-sm font-medium text-gray-400 sortable" onclick="sortModelTable('avg_confidence')">
+                                        <span class="th-inner">Ort. Güven <span class="sort-icon">↕</span></span>
+                                    </th>
+                                    <th class="text-center py-3 px-4 text-sm font-medium text-gray-400 sortable" onclick="sortModelTable('unique_predictions')">
+                                        <span class="th-inner">Benzersiz Tahmin <span class="sort-icon">↕</span></span>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody id="statsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Model Charts -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="glass rounded-2xl p-6 gradient-border">
+                        <h3 class="text-lg font-bold mb-4">Başarı Oranları</h3>
+                        <div class="relative" style="height: 250px;">
+                            <canvas id="accuracyBarChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="glass rounded-2xl p-6 gradient-border">
+                        <h3 class="text-lg font-bold mb-4">Geri Bildirim Dağılımı</h3>
+                        <div class="relative" style="height: 250px;">
+                            <canvas id="feedbackBarChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== LABELS TAB ===== -->
+            <div id="labelsContent" class="hidden">
+
+                <!-- 4 Summary Cards -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                    <div class="glass rounded-xl p-5 gradient-border">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-xs font-medium text-gray-400 uppercase tracking-wider">Toplam Etiket</h3>
+                            <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+                            </svg>
+                        </div>
+                        <p id="totalLabels" class="text-3xl font-bold text-white">-</p>
+                        <p id="totalLabelPredictions" class="text-xs text-gray-500 mt-1">- tahmin</p>
+                    </div>
+                    <div class="glass rounded-xl p-5" style="background:rgba(34,197,94,0.07);border:1px solid rgba(34,197,94,0.2);">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-xs font-medium text-gray-400 uppercase tracking-wider">En Başarılı</h3>
+                            <svg class="w-4 h-4 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
+                            </svg>
+                        </div>
+                        <p id="bestLabelAccuracy" class="text-3xl font-bold text-green-400">-</p>
+                        <p id="bestLabelName" class="text-xs text-gray-400 mt-1 truncate">-</p>
+                    </div>
+                    <div class="glass rounded-xl p-5" style="background:rgba(248,113,113,0.07);border:1px solid rgba(248,113,113,0.2);">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-xs font-medium text-gray-400 uppercase tracking-wider">En Zor</h3>
+                            <svg class="w-4 h-4 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                            </svg>
+                        </div>
+                        <p id="worstLabelAccuracy" class="text-3xl font-bold text-red-400">-</p>
+                        <p id="worstLabelName" class="text-xs text-gray-400 mt-1 truncate">-</p>
+                    </div>
+                    <div class="glass rounded-xl p-5 gradient-border">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-xs font-medium text-gray-400 uppercase tracking-wider">Ağırlıklı Ort.</h3>
+                            <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                            </svg>
+                        </div>
+                        <p id="avgLabelAccuracy" class="text-3xl font-bold text-white">-</p>
+                        <p class="text-xs text-gray-500 mt-1">tahmin ağırlıklı</p>
+                    </div>
+                </div>
+
+                <!-- Hero Charts: Scatter + Histogram — full width, tall -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                    <!-- Scatter: Güven vs Başarı -->
+                    <div class="glass rounded-2xl p-6 gradient-border">
+                        <div class="flex items-start justify-between mb-1">
+                            <div>
+                                <h3 class="text-base font-bold text-white">Güven vs Başarı</h3>
+                                <p class="text-xs text-gray-500 mt-0.5">Her nokta bir etiket — güven-başarı korelasyonu</p>
+                            </div>
+                            <span id="scatterCorrelation" class="text-xs font-mono bg-gray-800 border border-gray-700 px-2 py-1 rounded-md text-gray-400"></span>
+                        </div>
+                        <div class="relative mt-4" style="height:380px;">
+                            <canvas id="labelScatterChart"></canvas>
+                        </div>
+                    </div>
+                    <!-- Histogram: Başarı Dağılımı -->
+                    <div class="glass rounded-2xl p-6 gradient-border">
+                        <div class="flex items-start justify-between mb-1">
+                            <div>
+                                <h3 class="text-base font-bold text-white">Başarı Dağılımı</h3>
+                                <p class="text-xs text-gray-500 mt-0.5">Kaç etiket hangi başarı aralığında</p>
+                            </div>
+                            <span id="histogramMedian" class="text-xs font-mono bg-gray-800 border border-gray-700 px-2 py-1 rounded-md text-gray-400"></span>
+                        </div>
+                        <div class="relative mt-4" style="height:380px;">
+                            <canvas id="labelHistogramChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Label Stats Table -->
+                <div class="glass rounded-2xl p-6 gradient-border mb-6">
+                    <div class="flex items-start justify-between flex-wrap gap-4 mb-5">
+                        <div>
+                            <h2 class="text-xl font-bold flex items-center gap-2">
+                                <svg class="w-5 h-5 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+                                </svg>
+                                Etiket Detayları
+                            </h2>
+                            <div class="flex items-center gap-3 mt-2 text-xs text-gray-500">
+                                Renk skalası:
+                                <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-sm" style="background:rgba(239,68,68,0.6)"></span>Düşük</span>
+                                <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-sm" style="background:rgba(234,179,8,0.6)"></span>Orta</span>
+                                <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-sm" style="background:rgba(34,197,94,0.6)"></span>Yüksek</span>
+                            </div>
+                        </div>
+                        <input id="labelSearch" type="text" placeholder="Etiket ara..."
+                            oninput="filterLabelTable()"
+                            class="px-3 py-1.5 bg-gray-800 border border-gray-700 rounded-lg text-sm text-gray-300 placeholder-gray-500 focus:outline-none focus:border-brand-500 w-44">
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full">
+                            <thead>
+                                <tr class="border-b border-gray-700 text-xs font-medium text-gray-400 uppercase tracking-wider">
+                                    <th class="text-left py-3 px-4 sortable" onclick="sortLabelTable('label_text')">
+                                        <span class="th-inner">Etiket <span class="sort-icon">↕</span></span>
+                                    </th>
+                                    <th class="text-center py-3 px-4 sortable" onclick="sortLabelTable('total_predictions')">
+                                        <span class="th-inner">Tahmin <span class="sort-icon">↕</span></span>
+                                    </th>
+                                    <th class="text-center py-3 px-4 sortable" onclick="sortLabelTable('accuracy')">
+                                        <span class="th-inner">Başarı Oranı <span class="sort-icon">↕</span></span>
+                                    </th>
+                                    <th class="text-center py-3 px-4 sortable" onclick="sortLabelTable('avg_confidence')">
+                                        <span class="th-inner">Ort. Güven <span class="sort-icon">↕</span></span>
+                                    </th>
+                                    <th class="text-center py-3 px-4 sortable" onclick="sortLabelTable('correct_count')">
+                                        <span class="th-inner">Doğru/Yanlış <span class="sort-icon">↕</span></span>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody id="labelStatsTableBody"></tbody>
+                        </table>
+                        <p id="labelTableEmpty" class="hidden text-center text-gray-500 py-8">Eşleşen etiket bulunamadı.</p>
+                    </div>
+                </div>
+
+                <!-- Top/Bottom 15 Charts -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="glass rounded-2xl p-6 gradient-border">
+                        <h3 class="text-base font-bold mb-1">En Başarılı 15 Etiket</h3>
+                        <p class="text-xs text-gray-500 mb-4">Başarı oranına göre azalan sıra</p>
+                        <div class="relative" style="height:340px;">
+                            <canvas id="labelTopChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="glass rounded-2xl p-6 gradient-border">
+                        <h3 class="text-base font-bold mb-1">En Zor 15 Etiket</h3>
+                        <p class="text-xs text-gray-500 mb-4">En düşük başarı oranına sahip etiketler</p>
+                        <div class="relative" style="height:340px;">
+                            <canvas id="labelBottomChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== MODEL-LABELS TAB ===== -->
+            <div id="modelLabelsContent" class="hidden">
+
+                <!-- Label Compare Section -->
+                <div class="glass rounded-2xl gradient-border mb-6 overflow-hidden">
+                    <div class="flex items-center justify-between px-6 py-4 border-b border-white/5 flex-shrink-0">
+                        <div>
+                            <h3 class="text-base font-bold text-white flex items-center gap-2">
+                                <svg class="w-4 h-4 text-brand-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/>
+                                </svg>
+                                Etiket Başarı Karşılaştırması
+                            </h3>
+                            <p id="lcSubtitle" class="text-xs text-gray-500 mt-0.5">4 modelin etiket bazlı başarı farkları</p>
+                        </div>
+                        <button id="lcToggleBtn" onclick="toggleLC()"
+                            class="flex items-center gap-2 px-4 py-2 rounded-lg border text-sm font-medium transition-all"
+                            style="background:rgba(99,102,241,0.12);border-color:rgba(99,102,241,0.35);color:#818cf8">
+                            <svg id="lcToggleIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h6v6H4zM14 6h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>
+                            </svg>
+                            <span id="lcToggleText">Ayır</span>
+                        </button>
+                    </div>
+
+                    <!-- Combined: single grouped vertical bar chart -->
+                    <div id="lcStacked" class="px-2 py-3" style="height:400px">
+                        <div id="lcCombinedWrap" style="height:100%;position:relative">
+                            <canvas id="lcCombinedCanvas"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Exploded: 4 stacked individual model charts -->
+                    <div id="lcExploded" class="hidden px-4 py-3 overflow-y-auto" style="max-height:1250px">
+                        <div class="flex flex-col gap-3">
+                            <div class="lc-card rounded-xl p-3" style="background:rgba(99,102,241,0.06);border:1px solid rgba(99,102,241,0.2);height:290px;flex-shrink:0;position:relative">
+                                <p id="lcTitle0" class="text-[10px] font-bold font-mono text-indigo-400 uppercase tracking-wider mb-2 truncate"></p>
+                                <div style="position:relative;height:calc(100% - 26px)"><canvas id="lcChart0"></canvas></div>
+                            </div>
+                            <div class="lc-card rounded-xl p-3" style="background:rgba(52,211,153,0.06);border:1px solid rgba(52,211,153,0.2);height:290px;flex-shrink:0;position:relative">
+                                <p id="lcTitle1" class="text-[10px] font-bold font-mono text-emerald-400 uppercase tracking-wider mb-2 truncate"></p>
+                                <div style="position:relative;height:calc(100% - 26px)"><canvas id="lcChart1"></canvas></div>
+                            </div>
+                            <div class="lc-card rounded-xl p-3" style="background:rgba(251,191,36,0.06);border:1px solid rgba(251,191,36,0.2);height:290px;flex-shrink:0;position:relative">
+                                <p id="lcTitle2" class="text-[10px] font-bold font-mono text-amber-400 uppercase tracking-wider mb-2 truncate"></p>
+                                <div style="position:relative;height:calc(100% - 26px)"><canvas id="lcChart2"></canvas></div>
+                            </div>
+                            <div class="lc-card rounded-xl p-3" style="background:rgba(248,113,113,0.06);border:1px solid rgba(248,113,113,0.2);height:290px;flex-shrink:0;position:relative">
+                                <p id="lcTitle3" class="text-[10px] font-bold font-mono text-rose-400 uppercase tracking-wider mb-2 truncate"></p>
+                                <div style="position:relative;height:calc(100% - 26px)"><canvas id="lcChart3"></canvas></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4 Summary Cards -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                    <div class="glass rounded-xl p-5 gradient-border">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-xs font-medium text-gray-400 uppercase tracking-wider">Toplam Çift</h3>
+                            <svg class="w-4 h-4 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+                            </svg>
+                        </div>
+                        <p id="totalModelLabels" class="text-3xl font-bold text-white">-</p>
+                        <p class="text-xs text-gray-500 mt-1">model × etiket</p>
+                    </div>
+                    <div class="glass rounded-xl p-5" style="background:rgba(34,197,94,0.07);border:1px solid rgba(34,197,94,0.2);">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-xs font-medium text-gray-400 uppercase tracking-wider">En İyi Model</h3>
+                            <svg class="w-4 h-4 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
+                            </svg>
+                        </div>
+                        <p id="bestModelAccuracy" class="text-3xl font-bold text-green-400">-</p>
+                        <p id="bestModelName" class="text-xs text-gray-400 mt-1 truncate">-</p>
+                    </div>
+                    <div class="glass rounded-xl p-5" style="background:rgba(248,113,113,0.07);border:1px solid rgba(248,113,113,0.2);">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-xs font-medium text-gray-400 uppercase tracking-wider">En Zor Etiket</h3>
+                            <svg class="w-4 h-4 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                            </svg>
+                        </div>
+                        <p id="mlWorstLabelAccuracy" class="text-3xl font-bold text-red-400">-</p>
+                        <p id="mlWorstLabelName" class="text-xs text-gray-400 mt-1 truncate">-</p>
+                    </div>
+                    <div class="glass rounded-xl p-5 gradient-border">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-xs font-medium text-gray-400 uppercase tracking-wider">Genel Ortalama</h3>
+                            <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                            </svg>
+                        </div>
+                        <p id="avgModelLabelAccuracy" class="text-3xl font-bold text-white">-</p>
+                        <p class="text-xs text-gray-500 mt-1">tüm çiftler</p>
+                    </div>
+                </div>
+
+                <!-- Heatmap Table -->
+                <div class="glass rounded-2xl p-6 gradient-border mb-6">
+                    <div class="flex items-start justify-between flex-wrap gap-4 mb-5">
+                        <div>
+                            <h2 class="text-xl font-bold flex items-center gap-2">
+                                <svg class="w-5 h-5 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" />
+                                </svg>
+                                Performans Matrisi
+                                <span class="text-sm font-normal text-gray-500">(en az 2 tahmin)</span>
+                            </h2>
+                            <!-- Heatmap legend -->
+                            <div class="flex items-center gap-3 mt-2">
+                                <span class="text-xs text-gray-500">Renk skalası:</span>
+                                <div class="flex items-center gap-1">
+                                    <div class="w-3 h-3 rounded-sm" style="background:rgba(239,68,68,0.6)"></div>
+                                    <span class="text-xs text-gray-400">Düşük</span>
+                                </div>
+                                <div class="flex items-center gap-1">
+                                    <div class="w-3 h-3 rounded-sm" style="background:rgba(234,179,8,0.6)"></div>
+                                    <span class="text-xs text-gray-400">Orta</span>
+                                </div>
+                                <div class="flex items-center gap-1">
+                                    <div class="w-3 h-3 rounded-sm" style="background:rgba(34,197,94,0.6)"></div>
+                                    <span class="text-xs text-gray-400">Yüksek</span>
+                                </div>
+                                <span class="text-xs text-yellow-400 ml-1">★ en iyi model</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3 flex-wrap">
+                            <div class="flex items-center gap-2 text-xs text-gray-400">
+                                <span>Sırala:</span>
+                                <select id="mlSortSelect" onchange="sortAndRenderMLTable()"
+                                    class="bg-gray-800 border border-gray-700 rounded-md px-2 py-1.5 text-gray-300 focus:outline-none focus:border-brand-500 text-xs">
+                                    <option value="avg_desc">Ort. Başarı ↓</option>
+                                    <option value="avg_asc">Ort. Başarı ↑</option>
+                                    <option value="label_asc">Etiket A→Z</option>
+                                    <option value="label_desc">Etiket Z→A</option>
+                                    <option value="total_desc">Toplam Tahmin ↓</option>
+                                </select>
+                            </div>
+                            <input id="mlSearch" type="text" placeholder="Etiket ara..."
+                                oninput="sortAndRenderMLTable()"
+                                class="px-3 py-1.5 bg-gray-800 border border-gray-700 rounded-lg text-sm text-gray-300 placeholder-gray-500 focus:outline-none focus:border-brand-500 w-40">
+                            <span id="mlRowCount" class="text-xs text-gray-500"></span>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse" id="mlMatrix">
+                            <thead id="modelLabelStatsTableHead"></thead>
+                            <tbody id="modelLabelStatsTableBody"></tbody>
+                        </table>
+                        <p id="mlTableEmpty" class="hidden text-center text-gray-500 py-8">Eşleşen etiket bulunamadı.</p>
+                    </div>
+                </div>
+
+                <!-- Charts grid -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="glass rounded-2xl p-6 gradient-border">
+                        <h3 class="text-base font-bold mb-1">Model Karşılaştırması</h3>
+                        <p class="text-xs text-gray-500 mb-4">Etiket başarı ortalaması — min / maks aralığı ile</p>
+                        <div class="relative" style="height: 260px;">
+                            <canvas id="modelPerformanceBarChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="glass rounded-2xl p-6 gradient-border">
+                        <h3 class="text-base font-bold mb-1">En Zor 15 Etiket</h3>
+                        <p class="text-xs text-gray-500 mb-4">Tüm modellerin ortalamasına göre sıralı</p>
+                        <div class="relative" style="height: 260px;">
+                            <canvas id="hardestLabelsChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Error State -->
+        <div id="errorState" class="hidden max-w-7xl mx-auto">
+            <div class="glass rounded-2xl p-8 text-center">
+                <div class="inline-flex items-center justify-center w-12 h-12 mb-4 bg-red-500/20 rounded-full">
+                    <svg class="w-6 h-6 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </div>
+                <p class="text-gray-400 mb-2">İstatistikler yüklenemedi</p>
+                <p id="errorDetail" class="text-xs text-red-400/70 mb-4 font-mono"></p>
+                <button onclick="refreshStats()" class="px-4 py-2 bg-brand-500 hover:bg-brand-600 rounded-lg transition-colors text-sm font-medium">
+                    Tekrar Dene
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentStats = [];
+        let currentLabelStats = [];
+        let currentModelLabelStats = [];
+        let currentEnsembleStats = [];
+        let mergedLabelStatsCache = null;
+        let currentTab = 'models';
+
+        // Sort state
+        const sortState = {
+            model: { key: null, dir: 'desc' },
+            label: { key: 'accuracy', dir: 'desc' },
+        };
+
+        // Pre-computed label groups for the ML matrix
+        let mlLabelGroups = null;
+        let mlModelNames = [];
+
+        // Chart instances (destroyed before recreating)
+        const charts = {};
+
+        // ── Accuracy color helpers ──────────────────────────────────────────
+        function accuracyTextColor(v) {
+            return v >= 80 ? 'text-green-400' : v >= 60 ? 'text-yellow-400' : 'text-red-400';
+        }
+        function accuracyBgColor(v) {
+            return v >= 80 ? 'rgba(74,222,128,0.75)' : v >= 60 ? 'rgba(250,204,21,0.75)' : 'rgba(248,113,113,0.75)';
+        }
+        function accuracyBorderColor(v) {
+            return v >= 80 ? 'rgba(34,197,94,1)' : v >= 60 ? 'rgba(234,179,8,1)' : 'rgba(239,68,68,1)';
+        }
+
+        // ── Data loading ────────────────────────────────────────────────────
+        async function safeJson(res, name) {
+            if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
+            const ct = res.headers.get('content-type') || '';
+            if (!ct.includes('json')) {
+                const text = await res.text();
+                throw new Error(`${name}: JSON bekleniyordu, gelen: ${text.slice(0, 80)}`);
+            }
+            return res.json();
+        }
+
+        async function loadStats() {
+            try {
+                const [mRes, lRes, mlRes, eRes] = await Promise.all([
+                    fetch('/api/stats/models'),
+                    fetch('/api/stats/labels?min_samples=1&limit=300'),
+                    fetch('/api/stats/model-labels'),
+                    fetch('/api/stats/ensemble'),
+                ]);
+
+                const [mData, lData, mlData, eData] = await Promise.all([
+                    safeJson(mRes, '/api/stats/models'),
+                    safeJson(lRes, '/api/stats/labels'),
+                    safeJson(mlRes, '/api/stats/model-labels'),
+                    safeJson(eRes, '/api/stats/ensemble'),
+                ]);
+
+                currentStats = mData.stats;
+                currentLabelStats = lData.stats;
+                currentModelLabelStats = mlData.stats;
+                currentEnsembleStats = eData.stats;
+                mergedLabelStatsCache = null;
+
+                // Fill in untested labels from signLabels so all 226 appear
+                const testedIds = new Set(currentLabelStats.map(s => String(s.label_id)));
+                signLabels.forEach(sign => {
+                    if (!testedIds.has(String(sign.id))) {
+                        currentLabelStats.push({
+                            label_id: sign.id,
+                            label_text: sign.tr,
+                            total_predictions: 0,
+                            correct_count: 0,
+                            accuracy: null,
+                            avg_confidence: 0,
+                            unique_predictions: 0,
+                        });
+                    }
+                });
+
+                renderAll();
+
+                document.getElementById('loadingState').classList.add('hidden');
+                document.getElementById('statsContent').classList.remove('hidden');
+                document.getElementById('errorState').classList.add('hidden');
+                document.getElementById('lastUpdated').textContent =
+                    'Son güncelleme: ' + new Date().toLocaleTimeString('tr-TR');
+            } catch (err) {
+                console.error('loadStats error:', err);
+                document.getElementById('loadingState').classList.add('hidden');
+                document.getElementById('statsContent').classList.add('hidden');
+                document.getElementById('errorState').classList.remove('hidden');
+                const detail = document.getElementById('errorDetail');
+                if (detail) detail.textContent = err.message || String(err);
+            }
+        }
+
+        function renderAll() {
+            updateSummaryCards();
+            renderModelTable();
+            renderModelCharts();
+            updateLabelSummaryCards();
+            renderLabelTable();
+            renderLabelCharts();
+            updateModelLabelSummaryCards();
+            updateModelLabelStatsTable();
+            renderModelLabelCharts();
+        }
+
+        // ── Tab switching ───────────────────────────────────────────────────
+        function switchTab(tab) {
+            currentTab = tab;
+            const tabs = ['models', 'labels', 'model-labels'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(t === 'model-labels' ? 'modelLabelsTab' : t + 'Tab');
+                const content = document.getElementById(t === 'model-labels' ? 'modelLabelsContent' : t + 'Content');
+                const active = t === tab;
+                btn.className = active
+                    ? 'py-2 px-1 border-b-2 border-brand-500 text-brand-400 font-medium text-sm'
+                    : 'py-2 px-1 border-b-2 border-transparent text-gray-400 hover:text-gray-300 font-medium text-sm';
+                content.classList.toggle('hidden', !active);
+            });
+        }
+
+        // ── Model tab ───────────────────────────────────────────────────────
+        function updateSummaryCards() {
+            const total = currentStats.reduce((s, x) => s + x.total_feedbacks, 0);
+            const avg = currentStats.length
+                ? (currentStats.reduce((s, x) => s + x.accuracy, 0) / currentStats.length).toFixed(1)
+                : 0;
+            document.getElementById('totalModels').textContent = currentStats.length;
+            document.getElementById('totalFeedbacks').textContent = total;
+            document.getElementById('avgAccuracy').textContent = avg + '%';
+            
+            // Update ensemble accuracy
+            if (currentEnsembleStats && currentEnsembleStats.length > 0) {
+                const ensembleAcc = currentEnsembleStats[0].accuracy;
+                document.getElementById('ensembleAccuracy').textContent = ensembleAcc.toFixed(1) + '%';
+            } else {
+                document.getElementById('ensembleAccuracy').textContent = '-';
+            }
+        }
+
+        function sortModelTable(key) {
+            const s = sortState.model;
+            s.dir = s.key === key && s.dir === 'desc' ? 'asc' : 'desc';
+            s.key = key;
+            renderModelTable();
+        }
+
+        function renderModelTable() {
+            const tbody = document.getElementById('statsTableBody');
+            tbody.innerHTML = '';
+
+            const keys = ['model_name', 'total_feedbacks', 'correct_count', 'accuracy', 'avg_confidence', 'unique_predictions'];
+            updateSortIcons('statsTableBody', keys, sortState.model);
+
+            const sorted = [...currentStats].sort(makeSorter(sortState.model));
+
+            sorted.forEach(stat => {
+                const row = document.createElement('tr');
+                row.className = 'border-b border-gray-800 hover:bg-gray-800/50 transition-colors';
+                row.innerHTML = `
+                    <td class="py-3 px-4">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 bg-brand-400 rounded-full"></span>
+                            <span class="font-medium">${stat.model_name}</span>
+                        </div>
+                    </td>
+                    <td class="py-3 px-4 text-center text-gray-300">${stat.total_feedbacks}</td>
+                    <td class="py-3 px-4 text-center text-gray-300">${stat.correct_count}</td>
+                    <td class="py-3 px-4 text-center">
+                        <span class="${accuracyTextColor(stat.accuracy)} font-bold">${stat.accuracy}%</span>
+                    </td>
+                    <td class="py-3 px-4 text-center text-gray-300">${(stat.avg_confidence * 100).toFixed(1)}%</td>
+                    <td class="py-3 px-4 text-center text-gray-300">${stat.unique_predictions}</td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function renderModelCharts() {
+            const labels = currentStats.map(s => s.model_name);
+
+            destroyChart('accuracyBarChart');
+            charts['accuracyBarChart'] = new Chart(
+                document.getElementById('accuracyBarChart').getContext('2d'),
+                {
+                    type: 'bar',
+                    data: {
+                        labels,
+                        datasets: [{
+                            label: 'Başarı Oranı (%)',
+                            data: currentStats.map(s => s.accuracy),
+                            backgroundColor: currentStats.map(s => accuracyBgColor(s.accuracy)),
+                            borderRadius: 6,
+                        }]
+                    },
+                    options: chartOptions({ max: 100, suffix: '%', title: 'Başarı Oranı (%)' }),
+                }
+            );
+
+            destroyChart('feedbackBarChart');
+            charts['feedbackBarChart'] = new Chart(
+                document.getElementById('feedbackBarChart').getContext('2d'),
+                {
+                    type: 'bar',
+                    data: {
+                        labels,
+                        datasets: [{
+                            label: 'Geri Bildirim Sayısı',
+                            data: currentStats.map(s => s.total_feedbacks),
+                            backgroundColor: 'rgba(99,102,241,0.7)',
+                            borderRadius: 6,
+                        }]
+                    },
+                    options: chartOptions({ suffix: '', title: 'Geri Bildirim Sayısı' }),
+                }
+            );
+        }
+
+        // ── Label tab ───────────────────────────────────────────────────────
+        function getMergedLabelStats() {
+            if (mergedLabelStatsCache) return mergedLabelStatsCache;
+
+            const merged = {};
+            currentLabelStats.forEach(stat => {
+                const key = stat.label_id;
+                if (!merged[key]) {
+                    merged[key] = { ...stat, _totalPreds: stat.total_predictions, _confSum: stat.avg_confidence * stat.total_predictions };
+                } else {
+                    const e = merged[key];
+                    e.total_predictions += stat.total_predictions;
+                    e.correct_count += stat.correct_count;
+                    e.unique_predictions += stat.unique_predictions;
+                    e._confSum += stat.avg_confidence * stat.total_predictions;
+                    // weighted average confidence
+                    e.avg_confidence = e.total_predictions > 0 ? e._confSum / e.total_predictions : 0;
+                    e.accuracy = e.total_predictions > 0
+                        ? parseFloat((e.correct_count / e.total_predictions * 100).toFixed(2))
+                        : 0;
+                }
+            });
+
+            mergedLabelStatsCache = Object.values(merged);
+            return mergedLabelStatsCache;
+        }
+
+        function updateLabelSummaryCards() {
+            const stats = getMergedLabelStats();
+            const tested = stats.filter(s => s.total_predictions > 0);
+            const totalPred = tested.reduce((s, x) => s + x.total_predictions, 0);
+            const totalCorrect = tested.reduce((s, x) => s + x.correct_count, 0);
+            // Weighted average accuracy (by prediction count)
+            const weightedAvg = totalPred > 0 ? (totalCorrect / totalPred * 100).toFixed(1) : 0;
+
+            const best = tested.length ? tested.reduce((a, b) => a.accuracy > b.accuracy ? a : b) : null;
+            const worst = tested.length ? tested.reduce((a, b) => a.accuracy < b.accuracy ? a : b) : null;
+            document.getElementById('totalLabels').textContent = stats.length;
+            document.getElementById('totalLabelPredictions').textContent = totalPred.toLocaleString('tr-TR') + ' tahmin';
+            document.getElementById('avgLabelAccuracy').textContent = weightedAvg + '%';
+            document.getElementById('bestLabelAccuracy').textContent = best ? best.accuracy + '%' : '-';
+            document.getElementById('bestLabelName').textContent = best ? best.label_text : '-';
+            document.getElementById('worstLabelAccuracy').textContent = worst ? worst.accuracy + '%' : '-';
+            document.getElementById('worstLabelName').textContent = worst ? worst.label_text : '-';
+        }
+
+        function sortLabelTable(key) {
+            const s = sortState.label;
+            s.dir = s.key === key && s.dir === 'desc' ? 'asc' : 'desc';
+            s.key = key;
+            renderLabelTable();
+        }
+
+        function filterLabelTable() {
+            renderLabelTable();
+        }
+
+        function renderLabelTable() {
+            const tbody = document.getElementById('labelStatsTableBody');
+            const empty = document.getElementById('labelTableEmpty');
+            tbody.innerHTML = '';
+
+            const keys = ['label_text', 'total_predictions', 'accuracy', 'avg_confidence', 'correct_count'];
+            updateSortIcons('labelStatsTableBody', keys, sortState.label);
+
+            const query = (document.getElementById('labelSearch')?.value || '').toLowerCase();
+            let stats = getMergedLabelStats().filter(s => s.label_text.toLowerCase().includes(query));
+            stats = stats.sort(makeSorter(sortState.label));
+
+            empty.classList.toggle('hidden', stats.length > 0);
+
+            const maxPred = stats.length ? Math.max(...stats.map(s => s.total_predictions)) : 1;
+
+            stats.forEach(stat => {
+                const untested = stat.total_predictions === 0;
+                const accCol = untested ? { bg: 'transparent', border: 'rgba(75,85,99,0.3)', bar: '#4b5563' } : heatmapCellStyle(stat.accuracy);
+                const confPct = stat.avg_confidence * 100;
+                const confCol = untested ? { bg: 'transparent', border: 'rgba(75,85,99,0.3)', bar: '#4b5563' } : heatmapCellStyle(confPct);
+                const predPct = (stat.total_predictions / maxPred * 100).toFixed(1);
+                const incorrect = stat.total_predictions - stat.correct_count;
+
+                const row = document.createElement('tr');
+                row.className = 'border-b border-gray-800/60 hover:brightness-125 transition-all' + (untested ? ' opacity-40' : '');
+                row.innerHTML = `
+                    <td class="py-2 px-4">
+                        <span class="font-medium text-sm text-gray-200">${stat.label_text}</span>
+                    </td>
+                    <td class="py-2 px-4 text-center">
+                        <div class="flex flex-col items-center gap-0.5">
+                            <span class="text-sm ${untested ? 'text-gray-600' : 'text-gray-300 font-medium'}">${untested ? '—' : stat.total_predictions}</span>
+                            <div class="w-16 h-1 rounded-full bg-gray-700">
+                                <div class="h-1 rounded-full bg-purple-500/70" style="width:${predPct}%"></div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="py-2 px-3 text-center" style="background:${accCol.bg}; border-left:2px solid ${accCol.border};">
+                        <div class="flex flex-col items-center gap-0.5">
+                            ${untested
+                                ? `<span class="text-sm text-gray-600">—</span>`
+                                : `<span class="font-bold text-sm text-white">${stat.accuracy}%</span>
+                                   <div class="w-14 h-1 rounded-full" style="background:rgba(0,0,0,0.3)">
+                                       <div class="h-1 rounded-full" style="width:${stat.accuracy}%; background:${accCol.bar}"></div>
+                                   </div>`
+                            }
+                        </div>
+                    </td>
+                    <td class="py-2 px-3 text-center" style="background:${confCol.bg}; border-left:2px solid ${confCol.border};">
+                        <div class="flex flex-col items-center gap-0.5">
+                            ${untested
+                                ? `<span class="text-sm text-gray-600">—</span>`
+                                : `<span class="text-sm text-white">${confPct.toFixed(1)}%</span>
+                                   <div class="w-14 h-1 rounded-full" style="background:rgba(0,0,0,0.3)">
+                                       <div class="h-1 rounded-full" style="width:${confPct.toFixed(1)}%; background:${confCol.bar}"></div>
+                                   </div>`
+                            }
+                        </div>
+                    </td>
+                    <td class="py-2 px-4 text-center">
+                        <div class="flex items-center justify-center gap-2 text-xs">
+                            ${untested
+                                ? `<span class="text-gray-600 text-xs">Henüz test edilmedi</span>`
+                                : `<span class="text-green-400 font-medium">✓ ${stat.correct_count}</span>
+                                   <span class="text-gray-600">·</span>
+                                   <span class="text-red-400 font-medium">✗ ${incorrect}</span>`
+                            }
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function renderLabelCharts() {
+            const all = getMergedLabelStats().filter(s => s.total_predictions > 0);
+            const sorted = [...all].sort((a, b) => b.accuracy - a.accuracy);
+
+            // ── Chart 1: Top 15 ──────────────────────────────────────────────
+            const top15 = sorted.slice(0, 15);
+            destroyChart('labelTopChart');
+            charts['labelTopChart'] = new Chart(
+                document.getElementById('labelTopChart').getContext('2d'),
+                {
+                    type: 'bar',
+                    data: {
+                        labels: top15.map(s => s.label_text),
+                        datasets: [{
+                            label: 'Başarı (%)',
+                            data: top15.map(s => s.accuracy),
+                            backgroundColor: top15.map(s => accuracyBgColor(s.accuracy)),
+                            borderRadius: 4,
+                        }]
+                    },
+                    options: chartOptions({ max: 100, suffix: '%', horizontal: true }),
+                }
+            );
+
+            // ── Chart 2: Bottom 15 ───────────────────────────────────────────
+            const bottom15 = sorted.slice(-15).reverse();
+            destroyChart('labelBottomChart');
+            charts['labelBottomChart'] = new Chart(
+                document.getElementById('labelBottomChart').getContext('2d'),
+                {
+                    type: 'bar',
+                    data: {
+                        labels: bottom15.map(s => s.label_text),
+                        datasets: [{
+                            label: 'Başarı (%)',
+                            data: bottom15.map(s => s.accuracy),
+                            backgroundColor: bottom15.map(s => accuracyBgColor(s.accuracy)),
+                            borderRadius: 4,
+                        }]
+                    },
+                    options: chartOptions({ max: 100, suffix: '%', horizontal: true }),
+                }
+            );
+
+            // ── Chart 3: Accuracy distribution histogram ─────────────────────
+            const buckets = Array(10).fill(0);
+            const bucketLabels = ['0–10', '10–20', '20–30', '30–40', '40–50', '50–60', '60–70', '70–80', '80–90', '90–100'];
+            all.forEach(s => {
+                const idx = Math.min(9, Math.floor(s.accuracy / 10));
+                buckets[idx]++;
+            });
+            const histBorderColors = bucketLabels.map((_, i) => {
+                const mid = i * 10 + 5;
+                return accuracyBorderColor(mid);
+            });
+            const histBgColors = bucketLabels.map((_, i) => {
+                const mid = i * 10 + 5;
+                return accuracyBgColor(mid);
+            });
+            const totalTested = all.length || 1;
+            // Median bucket
+            let cumul = 0, medianBucket = 0;
+            for (let i = 0; i < buckets.length; i++) {
+                cumul += buckets[i];
+                if (cumul >= totalTested / 2) { medianBucket = i * 10 + 5; break; }
+            }
+            const medianEl = document.getElementById('histogramMedian');
+            if (medianEl) medianEl.textContent = `Medyan ≈ ${medianBucket}%`;
+
+            destroyChart('labelHistogramChart');
+            charts['labelHistogramChart'] = new Chart(
+                document.getElementById('labelHistogramChart').getContext('2d'),
+                {
+                    type: 'bar',
+                    data: {
+                        labels: bucketLabels,
+                        datasets: [{
+                            label: 'Etiket Sayısı',
+                            data: buckets,
+                            backgroundColor: histBgColors,
+                            borderColor: histBorderColors,
+                            borderWidth: 1,
+                            borderRadius: 6,
+                            barPercentage: 0.85,
+                            categoryPercentage: 0.9,
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: 'rgba(15,23,42,0.95)',
+                                borderColor: 'rgba(99,102,241,0.3)',
+                                borderWidth: 1,
+                                padding: 10,
+                                callbacks: {
+                                    title: ctx => `Başarı: ${ctx[0].label}%`,
+                                    label: ctx => {
+                                        const pct = (ctx.parsed.y / totalTested * 100).toFixed(1);
+                                        return ` ${ctx.parsed.y} etiket  (${pct}%)`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                grid: { color: 'rgba(255,255,255,0.04)' },
+                                ticks: { color: '#9ca3af', font: { size: 11 } },
+                                title: { display: true, text: 'Başarı Aralığı (%)', color: '#6b7280', font: { size: 11 } },
+                            },
+                            y: {
+                                grid: { color: 'rgba(255,255,255,0.04)' },
+                                ticks: {
+                                    color: '#9ca3af', font: { size: 11 }, stepSize: 1,
+                                    callback: v => v === 0 ? '0' : v
+                                },
+                                title: { display: true, text: 'Etiket Sayısı', color: '#6b7280', font: { size: 11 } },
+                                beginAtZero: true,
+                            }
+                        }
+                    },
+                }
+            );
+
+            // ── Chart 4: Confidence vs Accuracy scatter ───────────────────────
+            const scatterData = all.map(s => ({
+                x: parseFloat((s.avg_confidence * 100).toFixed(2)),
+                y: parseFloat(s.accuracy.toFixed(2)),
+                label: s.label_text,
+                n: s.total_predictions,
+            }));
+
+            // Pearson correlation coefficient
+            const n = scatterData.length;
+            let corrText = '';
+            if (n >= 3) {
+                const mx = scatterData.reduce((s, p) => s + p.x, 0) / n;
+                const my = scatterData.reduce((s, p) => s + p.y, 0) / n;
+                const num = scatterData.reduce((s, p) => s + (p.x - mx) * (p.y - my), 0);
+                const den = Math.sqrt(
+                    scatterData.reduce((s, p) => s + (p.x - mx) ** 2, 0) *
+                    scatterData.reduce((s, p) => s + (p.y - my) ** 2, 0)
+                );
+                const r = den > 0 ? (num / den).toFixed(2) : '—';
+                corrText = `r = ${r}`;
+            }
+            const corrEl = document.getElementById('scatterCorrelation');
+            if (corrEl) corrEl.textContent = corrText;
+
+            destroyChart('labelScatterChart');
+            charts['labelScatterChart'] = new Chart(
+                document.getElementById('labelScatterChart').getContext('2d'),
+                {
+                    type: 'scatter',
+                    data: {
+                        datasets: [{
+                            label: 'Etiket',
+                            data: scatterData,
+                            backgroundColor: scatterData.map(p => accuracyBgColor(p.y)),
+                            borderColor: scatterData.map(p => accuracyBorderColor(p.y)),
+                            borderWidth: 1,
+                            pointRadius: scatterData.map(p => Math.min(10, 5 + Math.sqrt(p.n))),
+                            pointHoverRadius: scatterData.map(p => Math.min(13, 8 + Math.sqrt(p.n))),
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: 'rgba(15,23,42,0.95)',
+                                borderColor: 'rgba(99,102,241,0.3)',
+                                borderWidth: 1,
+                                padding: 10,
+                                callbacks: {
+                                    label: ctx => {
+                                        const d = ctx.raw;
+                                        return [
+                                            `  ${d.label}`,
+                                            `  Güven: ${d.x}%`,
+                                            `  Başarı: ${d.y}%`,
+                                            `  Test: ${d.n} oturum`,
+                                        ];
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                grid: { color: 'rgba(255,255,255,0.04)' },
+                                ticks: { color: '#9ca3af', font: { size: 11 }, callback: v => v + '%' },
+                                title: { display: true, text: 'Ortalama Model Güveni (%)', color: '#6b7280', font: { size: 11 } },
+                                min: 0, max: 100,
+                            },
+                            y: {
+                                grid: { color: 'rgba(255,255,255,0.04)' },
+                                ticks: { color: '#9ca3af', font: { size: 11 }, callback: v => v + '%' },
+                                title: { display: true, text: 'Başarı Oranı (%)', color: '#6b7280', font: { size: 11 } },
+                                min: 0, max: 100,
+                            }
+                        }
+                    },
+                }
+            );
+        }
+
+        // ── Model-Label tab ─────────────────────────────────────────────────
+
+        // Interpolate 0→red, 50→yellow, 100→green for heatmap cells
+        function heatmapCellStyle(accuracy) {
+            const v = Math.max(0, Math.min(100, accuracy)) / 100;
+            let r, g, b;
+            if (v < 0.5) {
+                const t = v / 0.5;
+                r = 239; g = Math.round(68 + (179 - 68) * t); b = 68;
+            } else {
+                const t = (v - 0.5) / 0.5;
+                r = Math.round(234 + (34 - 234) * t);
+                g = Math.round(179 + (197 - 179) * t);
+                b = Math.round(8 + (94 - 8) * t);
+            }
+            return {
+                bg: `rgba(${r},${g},${b},0.15)`,
+                bar: `rgba(${r},${g},${b},0.7)`,
+                border: `rgba(${r},${g},${b},0.35)`,
+            };
+        }
+
+        function buildMLLabelGroups() {
+            mlModelNames = [...new Set(currentModelLabelStats.map(s => s.model_name))];
+            // v3 first, then alphabetical
+            mlModelNames.sort((a, b) => {
+                const rank = n => /v3/i.test(n) ? 0 : /v1/i.test(n) ? 1 : /v2/i.test(n) ? 2 : 3;
+                return rank(a) - rank(b) || a.localeCompare(b);
+            });
+            const groups = {};
+            currentModelLabelStats.forEach(stat => {
+                const key = stat.label_text.replace(/\s*\([^)]*\)$/, '');
+                if (!groups[key]) groups[key] = { label_text: key, models: {}, totalPred: 0, untested: false };
+                groups[key].models[stat.model_name] = stat;
+                groups[key].totalPred += stat.total_predictions;
+            });
+            // Pre-compute averages for tested labels
+            Object.values(groups).forEach(g => {
+                const ms = Object.values(g.models);
+                g.avgAcc = ms.reduce((s, m) => s + m.accuracy, 0) / ms.length;
+                const tp = ms.reduce((s, m) => s + m.total_predictions, 0);
+                g.avgConf = tp > 0 ? ms.reduce((s, m) => s + m.avg_confidence * m.total_predictions, 0) / tp : 0;
+            });
+            // Add untested labels from signLabels
+            if (typeof signLabels !== 'undefined') {
+                signLabels.forEach(sign => {
+                    const key = sign.tr;
+                    if (!groups[key]) {
+                        groups[key] = { label_text: key, models: {}, totalPred: 0, avgAcc: null, avgConf: 0, untested: true };
+                    }
+                });
+            }
+            mlLabelGroups = Object.values(groups);
+        }
+
+        function updateModelLabelSummaryCards() {
+            buildMLLabelGroups();
+
+            // Per-model average accuracy
+            const modelPerf = {};
+            currentModelLabelStats.forEach(s => {
+                if (!modelPerf[s.model_name]) modelPerf[s.model_name] = { sum: 0, count: 0 };
+                modelPerf[s.model_name].sum += s.accuracy;
+                modelPerf[s.model_name].count += 1;
+            });
+            const modelAvgs = Object.entries(modelPerf).map(([n, d]) => ({ name: n, avg: d.sum / d.count }));
+            const best = modelAvgs.length ? modelAvgs.reduce((a, b) => a.avg > b.avg ? a : b) : null;
+
+            // Worst label (lowest avg across all models, tested only)
+            const testedML = mlLabelGroups.filter(g => !g.untested);
+            const worst = testedML.length
+                ? testedML.reduce((a, b) => a.avgAcc < b.avgAcc ? a : b)
+                : null;
+
+            const avg = currentModelLabelStats.length
+                ? (currentModelLabelStats.reduce((s, x) => s + x.accuracy, 0) / currentModelLabelStats.length).toFixed(1)
+                : 0;
+
+            document.getElementById('totalModelLabels').textContent = currentModelLabelStats.length;
+            document.getElementById('bestModelAccuracy').textContent = best ? best.avg.toFixed(1) + '%' : '-';
+            document.getElementById('bestModelName').textContent = best ? best.name : '-';
+            document.getElementById('mlWorstLabelAccuracy').textContent = worst ? worst.avgAcc.toFixed(1) + '%' : '-';
+            document.getElementById('mlWorstLabelName').textContent = worst ? worst.label_text : '-';
+            document.getElementById('avgModelLabelAccuracy').textContent = avg + '%';
+        }
+
+        function buildMLTableHeader() {
+            const thead = document.getElementById('modelLabelStatsTableHead');
+            thead.innerHTML = '';
+            const hr = document.createElement('tr');
+            hr.className = 'border-b border-gray-700 text-xs font-medium text-gray-400 uppercase tracking-wider';
+            hr.innerHTML = `
+                <th class="text-left py-3 px-4 sticky left-0 bg-gray-900/95 backdrop-blur z-10 min-w-[160px]">
+                    <span class="flex items-center gap-2">Etiket <span class="text-gray-500 font-normal normal-case tracking-normal">(${mlLabelGroups.length})</span></span>
+                </th>
+                ${mlModelNames.map(n => `<th class="text-center py-2 px-3 min-w-[110px]">${n}</th>`).join('')}
+                <th class="text-center py-2 px-3 min-w-[90px] border-l border-gray-700/50">Ort. Başarı</th>
+                <th class="text-center py-2 px-3 min-w-[80px]">Ort. Güven</th>
+            `;
+            thead.appendChild(hr);
+        }
+
+        function sortAndRenderMLTable() {
+            if (!mlLabelGroups) return;
+            const val = document.getElementById('mlSortSelect')?.value || 'avg_desc';
+            const query = (document.getElementById('mlSearch')?.value || '').toLowerCase();
+
+            let filtered = mlLabelGroups.filter(g => g.label_text.toLowerCase().includes(query));
+
+            const untested = (g) => g.untested === true;
+            const sorters = {
+                avg_desc:   (a, b) => untested(a) !== untested(b) ? (untested(a) ? 1 : -1) : (b.avgAcc ?? -1) - (a.avgAcc ?? -1),
+                avg_asc:    (a, b) => untested(a) !== untested(b) ? (untested(a) ? 1 : -1) : (a.avgAcc ?? 101) - (b.avgAcc ?? 101),
+                label_asc:  (a, b) => a.label_text.localeCompare(b.label_text, 'tr'),
+                label_desc: (a, b) => b.label_text.localeCompare(a.label_text, 'tr'),
+                total_desc: (a, b) => untested(a) !== untested(b) ? (untested(a) ? 1 : -1) : b.totalPred - a.totalPred,
+            };
+            filtered.sort(sorters[val] || sorters.avg_desc);
+
+            const testedCount = filtered.filter(g => !g.untested).length;
+            const untestedCount = filtered.filter(g => g.untested).length;
+            const countEl = document.getElementById('mlRowCount');
+            if (countEl) countEl.textContent = `${testedCount} test edildi${untestedCount > 0 ? ` · ${untestedCount} henüz test edilmedi` : ''}`;
+
+            renderMLTableRows(filtered);
+        }
+
+        function updateModelLabelStatsTable() {
+            buildMLTableHeader();
+            sortAndRenderMLTable();
+            renderLabelCompare();
+        }
+
+        function renderMLTableRows(groups) {
+            const tbody = document.getElementById('modelLabelStatsTableBody');
+            const empty = document.getElementById('mlTableEmpty');
+            tbody.innerHTML = '';
+            empty.classList.toggle('hidden', groups.length > 0);
+
+            groups.forEach(group => {
+                const avgConf = group.avgConf;
+                const avgAcc = group.avgAcc;
+                const isUntested = group.untested === true;
+
+                if (isUntested) {
+                    const emptyCols = mlModelNames.map(() =>
+                        `<td class="py-2 px-3 text-center text-gray-700 text-xs opacity-40">—</td>`
+                    ).join('');
+                    const row = document.createElement('tr');
+                    row.className = 'border-b border-gray-800/40 opacity-35';
+                    row.innerHTML = `
+                        <td class="py-2 px-4 sticky left-0 bg-gray-900/95 backdrop-blur z-10">
+                            <span class="font-medium text-xs text-gray-500">${group.label_text}</span>
+                        </td>
+                        ${emptyCols}
+                        <td class="py-2 px-3 text-center border-l border-gray-700/50">
+                            <span class="text-xs text-gray-600">Henüz test edilmedi</span>
+                        </td>`;
+                    tbody.appendChild(row);
+                    return;
+                }
+
+                // Find best model for this row
+                const bestModelName = mlModelNames.reduce((best, name) => {
+                    const m = group.models[name];
+                    if (!m) return best;
+                    if (!best) return name;
+                    return m.accuracy > (group.models[best]?.accuracy ?? -1) ? name : best;
+                }, null);
+
+                const modelColumns = mlModelNames.map(name => {
+                    const m = group.models[name];
+                    if (!m) return `<td class="py-2 px-3 text-center text-gray-700 text-sm">—</td>`;
+
+                    const col = heatmapCellStyle(m.accuracy);
+                    const isBest = name === bestModelName;
+                    return `<td class="py-2 px-3 text-center transition-colors" style="background:${col.bg}; border-left:2px solid ${col.border};">
+                        <div class="flex flex-col items-center gap-0.5">
+                            <div class="flex items-center gap-1">
+                                <span class="font-bold text-sm text-white">${m.accuracy}%</span>
+                                ${isBest ? '<span class="text-yellow-400 text-xs leading-none">★</span>' : ''}
+                            </div>
+                            <span class="text-xs text-gray-400">${m.correct_count}/${m.total_predictions}</span>
+                            <div class="w-full h-1 rounded-full mt-0.5" style="background:rgba(0,0,0,0.3)">
+                                <div class="h-1 rounded-full" style="width:${m.accuracy}%; background:${col.bar}"></div>
+                            </div>
+                        </div>
+                    </td>`;
+                }).join('');
+
+                const avgCol = heatmapCellStyle(avgAcc);
+                const row = document.createElement('tr');
+                row.className = 'border-b border-gray-800/60 hover:brightness-125 transition-all';
+                row.innerHTML = `
+                    <td class="py-2 px-4 sticky left-0 bg-gray-900/95 backdrop-blur z-10">
+                        <span class="font-medium text-sm text-gray-200">${group.label_text}</span>
+                    </td>
+                    ${modelColumns}
+                    <td class="py-2 px-3 text-center border-l border-gray-700/50">
+                        <span class="font-bold text-sm" style="color:${avgCol.bar}">${avgAcc.toFixed(1)}%</span>
+                    </td>
+                    <td class="py-2 px-3 text-center text-xs text-gray-400">${(avgConf * 100).toFixed(1)}%</td>
+                `;
+                tbody.appendChild(row);
+            });
+
+            // Average footer row
+            if (groups.length > 0) {
+                const footerModelCols = mlModelNames.map(name => {
+                    const vals = groups.map(g => g.models[name]?.accuracy).filter(v => v != null);
+                    if (!vals.length) return `<td class="py-2 px-3 text-center text-gray-600 text-xs">—</td>`;
+                    const avg = vals.reduce((s, v) => s + v, 0) / vals.length;
+                    const col = heatmapCellStyle(avg);
+                    return `<td class="py-2 px-3 text-center font-bold text-sm" style="color:${col.bar}">${avg.toFixed(1)}%</td>`;
+                }).join('');
+
+                const overallAvg = groups.reduce((s, g) => s + g.avgAcc, 0) / groups.length;
+                const overallCol = heatmapCellStyle(overallAvg);
+                const foot = document.createElement('tr');
+                foot.className = 'border-t-2 border-gray-600 bg-gray-800/40';
+                foot.innerHTML = `
+                    <td class="py-3 px-4 sticky left-0 bg-gray-800/80 z-10">
+                        <span class="text-xs font-bold text-gray-300 uppercase tracking-wider">Ortalama</span>
+                    </td>
+                    ${footerModelCols}
+                    <td class="py-3 px-3 text-center border-l border-gray-700/50">
+                        <span class="font-bold text-sm" style="color:${overallCol.bar}">${overallAvg.toFixed(1)}%</span>
+                    </td>
+                    <td class="py-3 px-3 text-center text-xs text-gray-500">—</td>
+                `;
+                tbody.appendChild(foot);
+            }
+        }
+
+        // ── Label Compare (stack/explode) ────────────────────────────────────
+
+        const LC_COLORS = [
+            { line: '#818cf8', fill: 'rgba(129,140,248,0.12)', point: '#6366f1' },
+            { line: '#34d399', fill: 'rgba(52,211,153,0.12)',  point: '#10b981' },
+            { line: '#fbbf24', fill: 'rgba(251,191,36,0.12)',  point: '#f59e0b' },
+            { line: '#f87171', fill: 'rgba(248,113,113,0.12)', point: '#ef4444' },
+        ];
+        let lcIsExploded = false;
+
+        // Shared label list for both combined and exploded views — set once per data load
+        let lcAllLabels = [];
+        let lcLabelNames = [];
+
+        function renderLabelCompare() {
+            if (!mlLabelGroups || !mlLabelGroups.length) return;
+
+            const testedGroups = mlLabelGroups.filter(g => !g.untested && Object.keys(g.models).length > 0);
+            lcAllLabels = [...testedGroups].sort((a, b) => b.avgAcc - a.avgAcc);
+            lcLabelNames = lcAllLabels.map(g => g.label_text);
+
+            // Update subtitle with actual count
+            const sub = document.getElementById('lcSubtitle');
+            if (sub) sub.textContent = `${mlModelNames.length} modelin etiket bazlı başarı farkları — ${lcAllLabels.length} etiket`;
+
+            // ── Combined view: overlapping bars (grouped:false) ────────────────
+            destroyChart('lcCombinedCanvas');
+            const modelAvgMap = {};
+            mlModelNames.forEach(m => {
+                const vals = lcAllLabels.map(g => g.models[m]?.accuracy).filter(v => v != null);
+                modelAvgMap[m] = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+            });
+            // Sort worst→best so best model is rendered on top (generally shorter, lets others show through)
+            const sortedModels = [...mlModelNames].sort((a, b) => modelAvgMap[a] - modelAvgMap[b]);
+            const wrap = document.getElementById('lcCombinedWrap');
+            if (wrap) wrap.style.minWidth = '';
+            charts['lcCombinedCanvas'] = new Chart(
+                document.getElementById('lcCombinedCanvas').getContext('2d'),
+                {
+                    type: 'bar',
+                    data: {
+                        labels: lcLabelNames,
+                        datasets: sortedModels.map(model => {
+                            const mi = mlModelNames.indexOf(model);
+                            const c = LC_COLORS[mi % LC_COLORS.length];
+                            return {
+                                label: model,
+                                data: lcAllLabels.map(g => g.models[model] ? parseFloat(g.models[model].accuracy.toFixed(1)) : null),
+                                backgroundColor: c.fill.replace('0.12', '0.55'),
+                                borderColor: c.line, borderWidth: 1,
+                                barPercentage: 1.0, categoryPercentage: 0.9,
+                                maxBarThickness: 16,
+                            };
+                        })
+                    },
+                    options: {
+                        grouped: false,
+                        responsive: true, maintainAspectRatio: false, animation: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: { display: true, position: 'top',
+                                labels: { color: '#9ca3af', font: { size: 11 }, boxWidth: 12, padding: 16 } },
+                            tooltip: {
+                                backgroundColor: 'rgba(15,23,42,0.95)', borderColor: 'rgba(99,102,241,0.3)',
+                                borderWidth: 1, padding: 8,
+                                callbacks: {
+                                    title: ctx => ctx[0].label,
+                                    label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y ?? '—'}%`,
+                                }
+                            }
+                        },
+                        scales: {
+                            x: { grid: { display: false }, ticks: { display: false }, border: { display: false } },
+                            y: { grid: { color: 'rgba(255,255,255,0.05)' }, min: 0, max: 100,
+                                 ticks: { color: '#9ca3af', font: { size: 9 }, callback: v => v + '%' },
+                                 border: { display: false } }
+                        }
+                    }
+                }
+            );
+        }
+
+        // Rendered lazily when exploded view is first opened (container is visible → correct dimensions)
+        function renderLCExplodedCharts() {
+            if (!lcAllLabels.length) return;
+            mlModelNames.forEach((model, mi) => {
+                const c = LC_COLORS[mi % LC_COLORS.length];
+                const accs = lcAllLabels.map(g => g.models[model] ? parseFloat(g.models[model].accuracy.toFixed(1)) : null);
+                const validAccs = accs.filter(v => v !== null);
+                const mean = validAccs.length ? validAccs.reduce((s, v) => s + v, 0) / validAccs.length : 0;
+                const below60 = validAccs.filter(v => v < 60).length;
+                const below80 = validAccs.filter(v => v < 80).length;
+
+                const el = document.getElementById(`lcTitle${mi}`);
+                if (el) el.textContent = `${model} — Ort: ${mean.toFixed(1)}%  |  <60%: ${below60}  |  <80%: ${below80}`;
+
+                const chartId = `lcChart${mi}`;
+                destroyChart(chartId);
+                const canvas = document.getElementById(chartId);
+                if (!canvas) return;
+
+                charts[chartId] = new Chart(canvas.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: lcLabelNames,
+                        datasets: [
+                            {
+                                label: model,
+                                data: accs,
+                                backgroundColor: accs.map(v => v === null ? 'transparent' : v >= 80 ? 'rgba(74,222,128,0.7)' : v >= 60 ? 'rgba(251,191,36,0.7)' : 'rgba(248,113,113,0.85)'),
+                                borderColor: accs.map(v => v === null ? 'transparent' : v >= 80 ? 'rgba(74,222,128,1)' : v >= 60 ? 'rgba(251,191,36,1)' : 'rgba(248,113,113,1)'),
+                                borderWidth: 0.5, borderRadius: 1, order: 3,
+                                maxBarThickness: 12,
+                            },
+                            { label: '90% eşiği', data: lcAllLabels.map(() => 90),
+                              type: 'line', borderColor: 'rgba(129,140,248,0.5)', borderWidth: 1,
+                              borderDash: [3,3], pointRadius: 0, fill: false, order: 0 },
+                            { label: '80% eşiği', data: lcAllLabels.map(() => 80),
+                              type: 'line', borderColor: 'rgba(156,163,175,0.5)', borderWidth: 1,
+                              borderDash: [4,4], pointRadius: 0, fill: false, order: 1 },
+                            { label: 'Ortalama', data: lcAllLabels.map(() => parseFloat(mean.toFixed(2))),
+                              type: 'line', borderColor: 'rgba(251,191,36,0.8)', borderWidth: 1.5,
+                              borderDash: [6,3], pointRadius: 0, fill: false, order: 2 },
+                        ]
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false, animation: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: 'rgba(15,23,42,0.95)', borderColor: 'rgba(99,102,241,0.3)',
+                                borderWidth: 1, padding: 8, filter: item => item.datasetIndex === 0,
+                                callbacks: {
+                                    title: ctx => ctx[0]?.label ?? '',
+                                    label: () => '',
+                                    afterBody: ctx => {
+                                        if (!ctx.length) return [];
+                                        const idx = ctx[0].dataIndex;
+                                        const group = lcAllLabels[idx];
+                                        if (!group) return [];
+                                        return mlModelNames.map(m => {
+                                            const acc = group.models[m] ? group.models[m].accuracy.toFixed(1) + '%' : '—';
+                                            return `${m === model ? '▶' : '  '} ${m}: ${acc}`;
+                                        });
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: { grid: { display: false }, ticks: { display: false }, border: { display: false } },
+                            y: { grid: { color: 'rgba(255,255,255,0.05)' }, min: 0, max: 100,
+                                 ticks: { color: '#9ca3af', font: { size: 9 }, callback: v => v + '%' },
+                                 border: { display: false } }
+                        }
+                    }
+                });
+            });
+        }
+
+        function toggleLC() {
+            const stacked  = document.getElementById('lcStacked');
+            const exploded = document.getElementById('lcExploded');
+            const btn      = document.getElementById('lcToggleText');
+            const cards    = document.querySelectorAll('#lcExploded .lc-card');
+
+            if (!lcIsExploded) {
+                lcIsExploded = true;
+                btn.textContent = 'Birleştir';
+                stacked.style.transition = 'opacity 0.2s';
+                stacked.style.opacity = '0';
+                setTimeout(() => {
+                    stacked.classList.add('hidden');
+                    stacked.style.opacity = '';
+                    exploded.classList.remove('hidden');
+                    // Render charts now — container is visible so dimensions are correct
+                    renderLCExplodedCharts();
+                    cards.forEach(c => { c.classList.remove('collapsing'); void c.offsetWidth; c.classList.add('exploding'); });
+                }, 200);
+            } else {
+                lcIsExploded = false;
+                btn.textContent = 'Ayır';
+                cards.forEach(c => { c.classList.remove('exploding'); void c.offsetWidth; c.classList.add('collapsing'); });
+                setTimeout(() => {
+                    exploded.classList.add('hidden');
+                    cards.forEach(c => c.classList.remove('collapsing'));
+                    stacked.classList.remove('hidden');
+                    stacked.style.opacity = '0';
+                    stacked.style.transition = 'opacity 0.25s';
+                    requestAnimationFrame(() => {
+                        stacked.style.opacity = '1';
+                        setTimeout(() => { stacked.style.transition = ''; }, 260);
+                        const ch = charts['lcCombinedCanvas']; if (ch) ch.resize();
+                    });
+                }, 320);
+            }
+        }
+
+        function renderModelLabelCharts() {
+            // Chart 1: per-model avg/min/max grouped bar
+            const modelPerf = {};
+            currentModelLabelStats.forEach(s => {
+                if (!modelPerf[s.model_name]) modelPerf[s.model_name] = { accs: [] };
+                modelPerf[s.model_name].accs.push(s.accuracy);
+            });
+            const entries = Object.entries(modelPerf).map(([name, d]) => {
+                const avg = d.accs.reduce((a, b) => a + b, 0) / d.accs.length;
+                return { name, avg, min: Math.min(...d.accs), max: Math.max(...d.accs) };
+            });
+
+            destroyChart('modelPerformanceBarChart');
+            charts['modelPerformanceBarChart'] = new Chart(
+                document.getElementById('modelPerformanceBarChart').getContext('2d'),
+                {
+                    type: 'bar',
+                    data: {
+                        labels: entries.map(e => e.name),
+                        datasets: [
+                            {
+                                label: 'Ortalama',
+                                data: entries.map(e => parseFloat(e.avg.toFixed(2))),
+                                backgroundColor: entries.map(e => accuracyBgColor(e.avg)),
+                                borderRadius: 6,
+                                order: 2,
+                            },
+                            {
+                                label: 'Min',
+                                data: entries.map(e => parseFloat(e.min.toFixed(2))),
+                                type: 'line',
+                                borderColor: 'rgba(248,113,113,0.7)',
+                                backgroundColor: 'rgba(248,113,113,0.15)',
+                                pointBackgroundColor: 'rgba(248,113,113,0.9)',
+                                pointRadius: 4,
+                                tension: 0.3,
+                                fill: false,
+                                order: 1,
+                            },
+                            {
+                                label: 'Maks',
+                                data: entries.map(e => parseFloat(e.max.toFixed(2))),
+                                type: 'line',
+                                borderColor: 'rgba(74,222,128,0.7)',
+                                backgroundColor: 'rgba(74,222,128,0.15)',
+                                pointBackgroundColor: 'rgba(74,222,128,0.9)',
+                                pointRadius: 4,
+                                tension: 0.3,
+                                fill: false,
+                                order: 0,
+                            },
+                        ]
+                    },
+                    options: {
+                        ...chartOptions({ max: 100, suffix: '%' }),
+                        plugins: {
+                            legend: {
+                                display: true,
+                                labels: { color: '#9ca3af', font: { size: 11 }, boxWidth: 12, padding: 16 }
+                            },
+                            tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y}%` } },
+                        },
+                    },
+                }
+            );
+
+            // Chart 2: Hardest 15 labels
+            if (!mlLabelGroups) return;
+            const hardest = [...mlLabelGroups].filter(g => !g.untested).sort((a, b) => a.avgAcc - b.avgAcc).slice(0, 15);
+
+            destroyChart('hardestLabelsChart');
+            charts['hardestLabelsChart'] = new Chart(
+                document.getElementById('hardestLabelsChart').getContext('2d'),
+                {
+                    type: 'bar',
+                    data: {
+                        labels: hardest.map(s => s.label_text),
+                        datasets: [{
+                            label: 'Ort. Başarı (%)',
+                            data: hardest.map(s => parseFloat(s.avgAcc.toFixed(2))),
+                            backgroundColor: hardest.map(s => accuracyBgColor(s.avgAcc)),
+                            borderRadius: 4,
+                        }]
+                    },
+                    options: chartOptions({ max: 100, suffix: '%', horizontal: true }),
+                }
+            );
+        }
+
+        // ── Chart helpers ───────────────────────────────────────────────────
+        function destroyChart(id) {
+            if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+        }
+
+        function chartOptions({ max, suffix = '%', title = '', horizontal = false } = {}) {
+            const axis = horizontal ? { x: {}, y: {} } : {};
+            return {
+                responsive: true,
+                maintainAspectRatio: false,
+                indexAxis: horizontal ? 'y' : 'x',
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: ctx => ` ${ctx.parsed[horizontal ? 'x' : 'y']}${suffix}`
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { color: 'rgba(255,255,255,0.05)' },
+                        ticks: { color: '#9ca3af', font: { size: 11 } },
+                        ...(horizontal && max ? { max, min: 0 } : {}),
+                    },
+                    y: {
+                        grid: { color: 'rgba(255,255,255,0.05)' },
+                        ticks: { color: '#9ca3af', font: { size: 11 } },
+                        ...(!horizontal && max ? { max, min: 0 } : {}),
+                    }
+                }
+            };
+        }
+
+        // ── Sort helpers ────────────────────────────────────────────────────
+        function makeSorter({ key, dir }) {
+            if (!key) return () => 0;
+            return (a, b) => {
+                const av = a[key], bv = b[key];
+                const cmp = typeof av === 'string' ? av.localeCompare(bv, 'tr') : av - bv;
+                return dir === 'asc' ? cmp : -cmp;
+            };
+        }
+
+        function updateSortIcons(tbodyId, keys, state) {
+            // find the thead sibling
+            const tbody = document.getElementById(tbodyId);
+            if (!tbody) return;
+            const thead = tbody.closest('table')?.querySelector('thead');
+            if (!thead) return;
+            thead.querySelectorAll('th').forEach((th, i) => {
+                const key = keys[i];
+                const icon = th.querySelector('.sort-icon');
+                if (!icon) return;
+                if (state.key === key) {
+                    icon.textContent = state.dir === 'asc' ? '↑' : '↓';
+                    icon.style.opacity = '1';
+                } else {
+                    icon.textContent = '↕';
+                    icon.style.opacity = '0.4';
+                }
+            });
+        }
+
+        // ── Refresh ─────────────────────────────────────────────────────────
+        function refreshStats() {
+            document.getElementById('refreshIcon').classList.add('animate-spin');
+            document.getElementById('statsContent').classList.add('hidden');
+            document.getElementById('errorState').classList.add('hidden');
+            document.getElementById('loadingState').classList.remove('hidden');
+            loadStats().finally(() => {
+                document.getElementById('refreshIcon').classList.remove('animate-spin');
+            });
+        }
+
+        // Auto-refresh every 60s (only if user isn't hovering over the content)
+        let autoRefreshTimer = null;
+        function scheduleAutoRefresh() {
+            clearTimeout(autoRefreshTimer);
+            autoRefreshTimer = setTimeout(() => {
+                if (!document.querySelector('#statsContent:hover')) refreshStats();
+                scheduleAutoRefresh();
+            }, 60000);
+        }
+
+        loadStats().then(scheduleAutoRefresh);
+    </script>
+</body>
+</html>

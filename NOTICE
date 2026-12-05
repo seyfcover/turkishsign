@@ -1,0 +1,17 @@
+The MIT licence in LICENSE covers the source code in this repository. It does
+not cover the AUTSL dataset or the model weights derived from it.
+
+AUTSL
+-----
+The AUTSL dataset is not redistributed here. It is licensed separately by its
+authors (Sincan & Keles, Ankara University); obtain it from
+https://cvml.ankara.edu.tr/datasets/ under their terms.
+
+  Sincan, O.M. and Keles, H.Y. AUTSL: A Large Scale Multi-Modal Turkish Sign
+  Language Dataset and Baseline Methods. IEEE Access 8 (2020), 181340-181355.
+  doi:10.1109/ACCESS.2020.3028072
+
+Model checkpoints
+-----------------
+The checkpoints under serve/models/ and ml/checkpoints/ were trained on AUTSL.
+Check the dataset's terms before using them commercially.

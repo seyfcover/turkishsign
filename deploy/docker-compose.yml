@@ -1,0 +1,70 @@
+# Development stack: API on http://localhost:8080, Adminer on :8081.
+#
+#   cd deploy && docker compose up --build
+#
+# The API serves the front-end itself here, so nginx is not involved. See
+# docker-compose.prod.yml for the deployed topology.
+#
+# Container names are left to Compose so that two checkouts can run side by
+# side: `docker compose -p <name> up` is enough to isolate them.
+
+name: turkishsign
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-autsl_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-autsl_password}
+      POSTGRES_DB: ${POSTGRES_DB:-autsl_db}
+    ports:
+      # Exposed for psql, Adminer and serve/scripts/export_field_study.py.
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-autsl_user} -d ${POSTGRES_DB:-autsl_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ..
+      dockerfile: serve/Dockerfile
+    image: ${IMAGE:-turkishsign/api}:${TAG:-latest}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${API_PORT:-8080}:8080"
+    environment:
+      DATABASE_URL: >-
+        postgresql+asyncpg://${POSTGRES_USER:-autsl_user}:${POSTGRES_PASSWORD:-autsl_password}@postgres:5432/${POSTGRES_DB:-autsl_db}
+      FORCE_CPU: ${FORCE_CPU:-1}
+      DEBUG: ${DEBUG:-0}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+    volumes:
+      # The whole front-end is mounted in development, so editing a page takes
+      # effect on reload instead of needing an image rebuild. This also covers
+      # the reference clips, which are AUTSL footage generated locally rather
+      # than redistributed; that directory may be empty, and the UI says so.
+      # Production bakes web/ into the image instead -- see the prod compose.
+      - ../web:/app/web:ro
+    restart: unless-stopped
+
+  adminer:
+    image: adminer:latest
+    profiles: ["tools"]
+    ports:
+      - "${ADMINER_PORT:-8081}:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+volumes:
+  postgres_data:

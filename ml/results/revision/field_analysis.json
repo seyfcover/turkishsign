@@ -1,0 +1,420 @@
+{
+  "scope": {
+    "study_window_only": true,
+    "note": "Requests outside 2026-03-17..2026-05-02 are the authors' own post-study testing (38 requests, 2 of them rated) and are excluded unless --all-traffic is given."
+  },
+  "overview": {
+    "requests": 1979,
+    "rated": 1233,
+    "skipped": 746,
+    "rating_rate_percent": 62.3,
+    "ensemble_correct": 1068,
+    "ensemble_accuracy_percent": 86.62,
+    "ensemble_accuracy_ci95": [
+      84.6,
+      88.41
+    ],
+    "ensemble_accuracy_definition": "the ensemble's own top-1 against the sign the user indicated",
+    "majority_vote_accuracy_percent": 88.56,
+    "majority_vote_note": "What feedback.is_correct stores: a majority of the four models was right, ties counted as correct. Reported by the original submission.",
+    "intended_sign_unresolved": 0,
+    "first_request": "2026-03-17 11:04:29.247188",
+    "last_request": "2026-05-02 08:25:20.461681"
+  },
+  "selection_bias": {
+    "rated": {
+      "n": 1233,
+      "mean_confidence": 0.6772,
+      "mean_miss_percent": 7.75
+    },
+    "skipped": {
+      "n": 746,
+      "mean_confidence": 0.4095,
+      "mean_miss_percent": 11.23
+    },
+    "note": "Rated requests were easier, so the field accuracy is likely optimistic."
+  },
+  "ensemble_calibration": {
+    "n": 1233,
+    "accuracy": 0.8662,
+    "mean_confidence": 0.6772,
+    "confidence_minus_accuracy_pp": -18.9,
+    "ece": 0.189,
+    "brier_top_label": 0.132,
+    "bins": [
+      {
+        "bin": "0.0-0.1",
+        "n": 0,
+        "mean_confidence": null,
+        "accuracy": null,
+        "gap": null
+      },
+      {
+        "bin": "0.1-0.2",
+        "n": 17,
+        "mean_confidence": 0.1638,
+        "accuracy": 0.1765,
+        "gap": 0.0127
+      },
+      {
+        "bin": "0.2-0.3",
+        "n": 62,
+        "mean_confidence": 0.2575,
+        "accuracy": 0.4516,
+        "gap": 0.1941
+      },
+      {
+        "bin": "0.3-0.4",
+        "n": 116,
+        "mean_confidence": 0.3521,
+        "accuracy": 0.6466,
+        "gap": 0.2945
+      },
+      {
+        "bin": "0.4-0.5",
+        "n": 141,
+        "mean_confidence": 0.4489,
+        "accuracy": 0.7801,
+        "gap": 0.3313
+      },
+      {
+        "bin": "0.5-0.6",
+        "n": 103,
+        "mean_confidence": 0.5502,
+        "accuracy": 0.7961,
+        "gap": 0.2459
+      },
+      {
+        "bin": "0.6-0.7",
+        "n": 145,
+        "mean_confidence": 0.6508,
+        "accuracy": 0.8966,
+        "gap": 0.2458
+      },
+      {
+        "bin": "0.7-0.8",
+        "n": 158,
+        "mean_confidence": 0.7519,
+        "accuracy": 0.9873,
+        "gap": 0.2355
+      },
+      {
+        "bin": "0.8-0.9",
+        "n": 222,
+        "mean_confidence": 0.854,
+        "accuracy": 0.973,
+        "gap": 0.119
+      },
+      {
+        "bin": "0.9-1.0",
+        "n": 269,
+        "mean_confidence": 0.9394,
+        "accuracy": 0.9963,
+        "gap": 0.0569
+      }
+    ]
+  },
+  "ensemble_calibration_report_bins": {
+    "n": 1233,
+    "accuracy": 0.8662,
+    "mean_confidence": 0.6772,
+    "confidence_minus_accuracy_pp": -18.9,
+    "ece": 0.189,
+    "brier_top_label": 0.132,
+    "bins": [
+      {
+        "bin": "0.0-0.2",
+        "n": 17,
+        "mean_confidence": 0.1638,
+        "accuracy": 0.1765,
+        "gap": 0.0127
+      },
+      {
+        "bin": "0.2-0.4",
+        "n": 178,
+        "mean_confidence": 0.3191,
+        "accuracy": 0.5787,
+        "gap": 0.2595
+      },
+      {
+        "bin": "0.4-0.6",
+        "n": 244,
+        "mean_confidence": 0.4916,
+        "accuracy": 0.7869,
+        "gap": 0.2952
+      },
+      {
+        "bin": "0.6-0.8",
+        "n": 303,
+        "mean_confidence": 0.7035,
+        "accuracy": 0.9439,
+        "gap": 0.2404
+      },
+      {
+        "bin": "0.8-1.0",
+        "n": 491,
+        "mean_confidence": 0.9008,
+        "accuracy": 0.9857,
+        "gap": 0.085
+      }
+    ]
+  },
+  "per_model_field": {
+    "autsl_augmented_v2": {
+      "n": 1233,
+      "field_accuracy_percent": 77.94,
+      "field_accuracy_ci95": [
+        75.54,
+        80.17
+      ],
+      "mean_confidence": 0.5917,
+      "confidence_minus_accuracy_pp": -18.77,
+      "ece": 0.1877,
+      "brier_top_label": 0.1636
+    },
+    "autsl_t50_full_run2": {
+      "n": 1233,
+      "field_accuracy_percent": 76.16,
+      "field_accuracy_ci95": [
+        73.7,
+        78.45
+      ],
+      "mean_confidence": 0.8387,
+      "confidence_minus_accuracy_pp": 7.71,
+      "ece": 0.0784,
+      "brier_top_label": 0.1455
+    },
+    "autsl_t50_optimized": {
+      "n": 1233,
+      "field_accuracy_percent": 79.89,
+      "field_accuracy_ci95": [
+        77.56,
+        82.03
+      ],
+      "mean_confidence": 0.6235,
+      "confidence_minus_accuracy_pp": -17.54,
+      "ece": 0.1754,
+      "brier_top_label": 0.1645
+    },
+    "autsl_v3_augmented": {
+      "n": 1233,
+      "field_accuracy_percent": 83.13,
+      "field_accuracy_ci95": [
+        80.94,
+        85.12
+      ],
+      "mean_confidence": 0.88,
+      "confidence_minus_accuracy_pp": 4.87,
+      "ece": 0.0758,
+      "brier_top_label": 0.1311
+    }
+  },
+  "consensus": [
+    {
+      "models_agreeing": 1,
+      "n": 31,
+      "share_percent": 2.51,
+      "accuracy_percent": 22.58
+    },
+    {
+      "models_agreeing": 2,
+      "n": 205,
+      "share_percent": 16.63,
+      "accuracy_percent": 60.98
+    },
+    {
+      "models_agreeing": 3,
+      "n": 279,
+      "share_percent": 22.63,
+      "accuracy_percent": 83.51
+    },
+    {
+      "models_agreeing": 4,
+      "n": 718,
+      "share_percent": 58.23,
+      "accuracy_percent": 97.91
+    }
+  ],
+  "frame_quality": [
+    {
+      "miss_percent_bin": "00-5",
+      "n": 461,
+      "accuracy_percent": 88.72,
+      "mean_miss_percent": 2.49
+    },
+    {
+      "miss_percent_bin": "05-10",
+      "n": 422,
+      "accuracy_percent": 85.07,
+      "mean_miss_percent": 6.9
+    },
+    {
+      "miss_percent_bin": "10-20",
+      "n": 298,
+      "accuracy_percent": 86.91,
+      "mean_miss_percent": 13.22
+    },
+    {
+      "miss_percent_bin": "20-30",
+      "n": 29,
+      "accuracy_percent": 75.86,
+      "mean_miss_percent": 24.02
+    },
+    {
+      "miss_percent_bin": "30-100",
+      "n": 23,
+      "accuracy_percent": 82.61,
+      "mean_miss_percent": 37.35
+    }
+  ],
+  "coverage": {
+    "signs_covered": 226,
+    "of_total_signs": 226,
+    "samples_per_sign_min": 2,
+    "samples_per_sign_max": 20,
+    "samples_per_sign_median": 4,
+    "signs_with_at_least_5": 106
+  },
+  "per_client": {
+    "clients": 6,
+    "rows": [
+      {
+        "client_id": "2",
+        "requests": 1653,
+        "rated": 1097,
+        "accuracy_percent": 87.97,
+        "accuracy_ci95": [
+          85.91,
+          89.76
+        ],
+        "mean_miss_percent": 7.78,
+        "mean_confidence": 0.6097,
+        "days": 7,
+        "distinct_signs": 226
+      },
+      {
+        "client_id": "3",
+        "requests": 267,
+        "rated": 112,
+        "accuracy_percent": 73.21,
+        "accuracy_ci95": [
+          64.34,
+          80.55
+        ],
+        "mean_miss_percent": 15.59,
+        "mean_confidence": 0.3878,
+        "days": 3,
+        "distinct_signs": 47
+      },
+      {
+        "client_id": "1",
+        "requests": 29,
+        "rated": 11,
+        "accuracy_percent": 90.91,
+        "accuracy_ci95": [
+          62.26,
+          98.38
+        ],
+        "mean_miss_percent": 6.2,
+        "mean_confidence": 0.5819,
+        "days": 1,
+        "distinct_signs": 8
+      },
+      {
+        "client_id": "5",
+        "requests": 27,
+        "rated": 13,
+        "accuracy_percent": 84.62,
+        "accuracy_ci95": [
+          57.76,
+          95.67
+        ],
+        "mean_miss_percent": 17.21,
+        "mean_confidence": 0.4388,
+        "days": 2,
+        "distinct_signs": 9
+      },
+      {
+        "client_id": "6",
+        "requests": 2,
+        "rated": 0,
+        "accuracy_percent": null,
+        "accuracy_ci95": null,
+        "mean_miss_percent": 78.0,
+        "mean_confidence": 0.1195,
+        "days": 2,
+        "distinct_signs": 0
+      },
+      {
+        "client_id": "4",
+        "requests": 1,
+        "rated": 0,
+        "accuracy_percent": null,
+        "accuracy_ci95": null,
+        "mean_miss_percent": 100.0,
+        "mean_confidence": 0.0975,
+        "days": 1,
+        "distinct_signs": 0
+      }
+    ],
+    "note": "client_id groups requests by browser user-agent, which is never exported. It bounds the number of distinct devices but cannot separate participants who shared one, so per-participant accuracy remains unavailable."
+  },
+  "per_day": {
+    "days_total": 8,
+    "days_with_at_least_n": {
+      "n": 20,
+      "days": 5,
+      "rated_covered": 1217
+    },
+    "rows": [
+      {
+        "date": "2026-04-22",
+        "n": 21,
+        "accuracy_percent": 95.24
+      },
+      {
+        "date": "2026-04-23",
+        "n": 158,
+        "accuracy_percent": 83.54
+      },
+      {
+        "date": "2026-04-24",
+        "n": 502,
+        "accuracy_percent": 87.25
+      },
+      {
+        "date": "2026-04-25",
+        "n": 358,
+        "accuracy_percent": 90.22
+      },
+      {
+        "date": "2026-04-28",
+        "n": 178,
+        "accuracy_percent": 78.65
+      }
+    ],
+    "accuracy_range_percent": [
+      78.65,
+      95.24
+    ],
+    "day_level_bootstrap_ci95_all_days": [
+      81.28,
+      89.6
+    ],
+    "day_level_bootstrap_ci95_busy_days": [
+      81.29,
+      89.36
+    ],
+    "bootstrap_iterations": 200000,
+    "bootstrap_seed": 0,
+    "note": "No participant identifier was stored, so day is the closest available proxy and accounts for within-session dependence."
+  },
+  "mcnemar_ensemble_vs_best_member": {
+    "best_member": "autsl_v3_augmented",
+    "n_paired": 1233,
+    "ensemble_only_correct": 78,
+    "member_only_correct": 35,
+    "chi2": 15.61,
+    "p_value": 7.78163333606462e-05
+  }
+}

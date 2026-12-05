@@ -1,0 +1,65 @@
+cff-version: 1.2.0
+title: >-
+  TurkishSign: a lightweight skeleton-based recognizer for Turkish Sign
+  Language, with its web deployment
+message: >-
+  If you use this software or the field-study data, please cite the Sensors
+  article below.
+type: software
+authors:
+  - family-names: Taş
+    given-names: Seyfullah
+    affiliation: Department of Computer Engineering, Yalova University
+repository-code: https://github.com/seyfcover/turkishsign
+url: https://github.com/seyfcover/turkishsign
+license: MIT
+version: 2.2.0
+date-released: "2026-12-05"
+keywords:
+  - Turkish Sign Language
+  - isolated sign language recognition
+  - skeleton-based recognition
+  - MediaPipe
+  - temporal attention
+  - AUTSL
+  - web accessibility
+preferred-citation:
+  type: article
+  title: >-
+    A Lightweight Skeleton-Based Recognizer for Turkish Sign Language and Its
+    In-the-Wild Web Deployment for Accessibility
+  authors:
+    - family-names: Harman
+      given-names: Güneş
+      affiliation: >-
+        Department of Computer Engineering, Faculty of Engineering, Yalova
+        University, Yalova 77200, Türkiye
+    - family-names: Taş
+      given-names: Seyfullah
+      affiliation: >-
+        Department of Computer Engineering, Faculty of Engineering, Yalova
+        University, Yalova 77200, Türkiye
+  journal: Sensors
+  volume: 26
+  issue: 24
+  start: 8034
+  year: 2026
+  month: 12
+  doi: 10.3390/s26248034
+  url: https://www.mdpi.com/1424-8220/26/24/8034
+references:
+  - type: article
+    title: >-
+      AUTSL: A Large Scale Multi-Modal Turkish Sign Language Dataset and
+      Baseline Methods
+    authors:
+      - family-names: Sincan
+        given-names: Ozge Mercanoglu
+      - family-names: Keles
+        given-names: Hacer Yalim
+    journal: IEEE Access
+    volume: 8
+    start: 181340
+    end: 181355
+    year: 2020
+    doi: 10.1109/ACCESS.2020.3028072

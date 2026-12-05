@@ -1,0 +1,6 @@
+model_name,validated_predictions,correct_count,accuracy_percent,avg_confidence
+ensemble,1233,1068,86.62,0.6772
+autsl_v3_augmented,1233,1025,83.13,0.88
+autsl_t50_optimized,1233,985,79.89,0.6235
+autsl_augmented_v2,1233,961,77.94,0.5917
+autsl_t50_full_run2,1233,939,76.16,0.8387

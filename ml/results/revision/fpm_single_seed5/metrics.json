@@ -1,0 +1,16 @@
+{
+  "config": "fpm_single",
+  "label": "FPM -> single-scale (capacity-matched)",
+  "seed": 5,
+  "params": 960098,
+  "input_dim": 300,
+  "test_top1": 0.8393907001603421,
+  "test_top5": 0.9743452699091395,
+  "test_loss": 0.6590369101006484,
+  "best_val_acc": 0.8549117247623359,
+  "best_epoch": 47,
+  "epochs_to_70pct_val": 14,
+  "epochs": 50,
+  "minutes": 11.2,
+  "device": "cuda"
+}

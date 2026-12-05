@@ -1,0 +1,14 @@
+* text=auto eol=lf
+
+*.png  binary
+*.jpg  binary
+*.mp4  binary
+*.pt   binary
+*.docx binary
+*.pptx binary
+*.zip  binary
+
+# Keep the paper and the field-study data out of language statistics.
+docs/**         linguist-documentation
+data/**         linguist-data
+ml/results/**   linguist-data

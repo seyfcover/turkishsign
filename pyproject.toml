@@ -1,0 +1,47 @@
+[project]
+name = "turkishsign"
+version = "2.2.0"
+description = "Skeleton-based Turkish Sign Language recognition, with its web deployment"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+authors = [{ name = "Seyfullah Taş" }]
+readme = "README.md"
+
+[project.urls]
+Homepage = "https://github.com/seyfcover/turkishsign"
+Repository = "https://github.com/seyfcover/turkishsign"
+Paper = "https://www.mdpi.com/1424-8220/26/24/8034"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["old", ".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "C4", "SIM"]
+ignore = [
+    "E501",    # long lines are reported by the formatter, not the linter
+    "B008",    # FastAPI's Depends()/Header() defaults are the documented idiom
+    "SIM108",  # a ternary is not always clearer than an if/else
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "tsl"]
+
+[tool.ruff.lint.per-file-ignores]
+# Research scripts: kept close to the code that produced the published
+# numbers, so they are linted but not restyled.
+"ml/scripts/*" = [
+    "E402", "E702", "B007", "SIM", "C4", "UP", "F841", "B905",
+    "F401",  # optional imports probed with try/except ImportError
+]
+"ml/src/tsl/*" = ["E402", "B905"]
+"serve/tests/*" = ["E402", "B011"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.pytest.ini_options]
+testpaths = ["serve/tests"]
+asyncio_mode = "strict"

@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediaPipe.js extraction benchmark — TurkishSign</title>
+    <meta name="robots" content="noindex">
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/logo32.png">
+
+    <!-- Same CDN build and options as web/js/mediaPipe.js. -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/holistic/holistic.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+    <style>
+        :root { color-scheme: dark; }
+        body {
+            margin: 0; padding: 2rem; background: #0a0e1a; color: #e2e8f0;
+            font: 15px/1.6 Inter, system-ui, sans-serif;
+        }
+        main { max-width: 820px; margin: 0 auto; }
+        h1 { font-size: 1.4rem; margin: 0 0 .25rem; }
+        .sub { color: #94a3b8; font-size: .9rem; margin-bottom: 1.5rem; }
+        .card {
+            background: #131b32; border: 1px solid rgba(99, 102, 241, .15);
+            border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem;
+        }
+        button {
+            background: #4f46e5; color: #fff; border: 0; border-radius: 8px;
+            padding: .6rem 1.1rem; font: inherit; font-weight: 600; cursor: pointer;
+        }
+        button:disabled { background: #334772; cursor: not-allowed; }
+        button.secondary { background: #243055; }
+        video, canvas { display: none; }
+        table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+        td, th { padding: .35rem .5rem; border-bottom: 1px solid #243055; text-align: left; }
+        td:last-child, th:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+        pre {
+            white-space: pre-wrap; background: #0f1629; border: 1px solid #243055;
+            border-radius: 8px; padding: 1rem; font: 13px/1.6 "JetBrains Mono", monospace;
+            color: #c7d2fe;
+        }
+        .muted { color: #94a3b8; font-size: .85rem; }
+        progress { width: 100%; height: 8px; }
+        .warn { color: #fbbf24; }
+    </style>
+</head>
+
+<body>
+<main>
+    <h1>MediaPipe.js extraction benchmark</h1>
+    <p class="sub">
+        Times one frame of landmark extraction in this browser, with the same
+        Holistic build and options as the recogniser.
+        Nothing is uploaded and no video is stored.
+    </p>
+
+    <div class="card">
+        <button id="run">Start — camera, 200 frames</button>
+        <button id="runSynthetic" class="secondary">Without camera (synthetic frame)</button>
+        <p class="muted" id="status" style="margin-bottom:0">Ready.</p>
+        <progress id="bar" max="100" value="0" hidden></progress>
+    </div>
+
+    <div class="card" id="resultCard" hidden>
+        <table>
+            <tbody id="results"></tbody>
+        </table>
+    </div>
+
+    <div class="card" id="sentenceCard" hidden>
+        <p class="muted">Paste-ready for Section 3.6:</p>
+        <pre id="sentence"></pre>
+        <button id="copy" class="secondary">Copy</button>
+    </div>
+
+    <video id="video" playsinline></video>
+    <canvas id="canvas" width="640" height="480"></canvas>
+</main>
+
+<script>
+'use strict';
+
+const FRAMES = 200;      // measured frames
+const WARMUP = 20;       // discarded: first calls include graph construction
+
+const els = {
+    run: document.getElementById('run'),
+    runSynthetic: document.getElementById('runSynthetic'),
+    status: document.getElementById('status'),
+    bar: document.getElementById('bar'),
+    results: document.getElementById('results'),
+    resultCard: document.getElementById('resultCard'),
+    sentence: document.getElementById('sentence'),
+    sentenceCard: document.getElementById('sentenceCard'),
+    copy: document.getElementById('copy'),
+    video: document.getElementById('video'),
+    canvas: document.getElementById('canvas'),
+};
+
+/** Browser name and major version from the user-agent. */
+function browserName() {
+    const ua = navigator.userAgent;
+    const probes = [
+        [/Edg\/([\d.]+)/, 'Edge'], [/OPR\/([\d.]+)/, 'Opera'],
+        [/Firefox\/([\d.]+)/, 'Firefox'], [/Chrome\/([\d.]+)/, 'Chrome'],
+        [/Version\/([\d.]+).*Safari/, 'Safari'],
+    ];
+    for (const [re, name] of probes) {
+        const m = ua.match(re);
+        if (m) return `${name} ${m[1].split('.')[0]}`;
+    }
+    return 'unknown browser';
+}
+
+/** GPU string; the timing means little without it. */
+function gpuName() {
+    try {
+        const gl = document.createElement('canvas').getContext('webgl');
+        const ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
+        return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'unknown GPU';
+    } catch {
+        return 'unknown GPU';
+    }
+}
+
+function quantile(sorted, q) {
+    const pos = (sorted.length - 1) * q;
+    const base = Math.floor(pos);
+    const rest = pos - base;
+    return sorted[base + 1] !== undefined
+        ? sorted[base] + rest * (sorted[base + 1] - sorted[base])
+        : sorted[base];
+}
+
+function buildHolistic() {
+    const holistic = new Holistic({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/holistic/${file}`,
+    });
+    holistic.setOptions({
+        modelComplexity: 1,
+        smoothLandmarks: true,
+        minDetectionConfidence: 0.5,
+        minTrackingConfidence: 0.5,
+    });
+    return holistic;
+}
+
+/** A frame with some structure in it, for the camera-free run. */
+function syntheticFrame() {
+    const ctx = els.canvas.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 0, els.canvas.height);
+    g.addColorStop(0, '#2b3a55'); g.addColorStop(1, '#101828');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, els.canvas.width, els.canvas.height);
+    ctx.fillStyle = '#c99a78';
+    ctx.beginPath(); ctx.ellipse(320, 170, 62, 80, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillRect(250, 250, 140, 190);
+    ctx.beginPath(); ctx.ellipse(225, 330, 26, 26, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(415, 330, 26, 26, 0, 0, Math.PI * 2); ctx.fill();
+    return els.canvas;
+}
+
+async function measure(getFrame, label) {
+    els.run.disabled = els.runSynthetic.disabled = true;
+    els.bar.hidden = false;
+    els.status.textContent = 'Loading the Holistic graph…';
+
+    const holistic = buildHolistic();
+    const times = [];
+    let detected = 0;
+    let resolveFrame;
+
+    // Holistic has one results callback, so count and resolve in the same one.
+    holistic.onResults((r) => {
+        if (r && (r.poseLandmarks || r.leftHandLandmarks || r.rightHandLandmarks)) detected++;
+        if (resolveFrame) resolveFrame();
+    });
+
+    for (let i = 0; i < WARMUP + FRAMES; i++) {
+        const image = await getFrame();
+        const started = performance.now();
+        await new Promise((resolve) => { resolveFrame = resolve; holistic.send({ image }); });
+        const elapsed = performance.now() - started;
+        if (i >= WARMUP) times.push(elapsed);
+
+        const done = Math.round(((i + 1) / (WARMUP + FRAMES)) * 100);
+        els.bar.value = done;
+        els.status.textContent = `Measuring… ${done}%`;
+    }
+    await holistic.close();
+
+    const sorted = [...times].sort((a, b) => a - b);
+    const mean = times.reduce((a, b) => a + b, 0) / times.length;
+    const stats = {
+        label,
+        mean,
+        median: quantile(sorted, 0.5),
+        p95: quantile(sorted, 0.95),
+        min: sorted[0],
+        max: sorted[sorted.length - 1],
+        fps: 1000 / mean,
+        detected,
+        frames: times.length,
+    };
+    report(stats);
+
+    els.bar.hidden = true;
+    els.run.disabled = els.runSynthetic.disabled = false;
+    els.status.textContent = 'Done.';
+}
+
+function report(s) {
+    const device = `${gpuName()}, ${navigator.hardwareConcurrency || '?'} logical cores`;
+    const rows = [
+        ['Input', s.label],
+        ['Frames measured', `${s.frames} (after ${WARMUP} warm-up)`],
+        ['Mean per frame', `${s.mean.toFixed(1)} ms`],
+        ['Median', `${s.median.toFixed(1)} ms`],
+        ['95th percentile', `${s.p95.toFixed(1)} ms`],
+        ['Range', `${s.min.toFixed(1)} – ${s.max.toFixed(1)} ms`],
+        ['Throughput', `${s.fps.toFixed(1)} fps`],
+        ['Frames with landmarks', `${s.detected}`],
+        ['Browser', browserName()],
+        ['Device', device],
+        ['Platform', navigator.platform || 'unknown'],
+    ];
+    els.results.innerHTML = rows
+        .map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`)
+        .join('');
+    els.resultCard.hidden = false;
+
+    const slow = s.mean > 40
+        ? ' Note: this exceeds the 40 ms budget of the 25 fps capture loop.'
+        : '';
+
+    // On a frame with no body in it the graph exits after the detector fails
+    // and never runs the landmark models, so the timing comes out several
+    // times too low. Do not offer it as a result.
+    if (s.detected === 0) {
+        els.sentence.textContent =
+            'No landmarks in any of the ' + s.frames + ' frames, so ' +
+            s.mean.toFixed(1) + ' ms is the cost of Holistic giving up, not of ' +
+            'extracting a pose. Use the camera button with your upper body and ' +
+            'hands in view.';
+        els.sentenceCard.hidden = false;
+        return;
+    }
+
+    els.sentence.textContent =
+        `Client-side landmark extraction with MediaPipe.js takes ${s.mean.toFixed(1)} ms ` +
+        `per frame on average (median ${s.median.toFixed(1)} ms, 95th percentile ` +
+        `${s.p95.toFixed(1)} ms over ${s.frames} frames), measured in ${browserName()} ` +
+        `on ${device}.${slow}`;
+    els.sentenceCard.hidden = false;
+}
+
+els.run.addEventListener('click', async () => {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: { width: 640, height: 480 },
+        });
+        els.video.srcObject = stream;
+        await els.video.play();
+        await measure(async () => els.video, 'live camera, 640x480');
+        stream.getTracks().forEach((t) => t.stop());
+    } catch (err) {
+        els.status.innerHTML =
+            `<span class="warn">Camera unavailable (${err.name}).</span> ` +
+            'The synthetic-frame button still runs, but Holistic detects nothing ' +
+            'in that frame, so its timing is not usable.';
+        els.run.disabled = els.runSynthetic.disabled = false;
+        els.bar.hidden = true;
+    }
+});
+
+els.runSynthetic.addEventListener('click', () => {
+    const frame = syntheticFrame();
+    measure(async () => frame, 'synthetic frame, 640x480');
+});
+
+els.copy.addEventListener('click', async () => {
+    await navigator.clipboard.writeText(els.sentence.textContent);
+    els.copy.textContent = 'Copied';
+    setTimeout(() => { els.copy.textContent = 'Copy'; }, 1500);
+});
+</script>
+</body>
+
+</html>

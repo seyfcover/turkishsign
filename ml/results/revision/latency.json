@@ -1,0 +1,83 @@
+{
+  "device": "cpu",
+  "cpu": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+  "gpu": null,
+  "torch": "2.11.0+cu128",
+  "torch_threads": 6,
+  "platform": "Windows-11-10.0.26300-SP0",
+  "warmup": 20,
+  "repeats": 200,
+  "input_shape": [
+    1,
+    50,
+    300
+  ],
+  "models": [
+    "autsl_augmented_v2",
+    "autsl_t50_full_run2",
+    "autsl_t50_optimized",
+    "autsl_v3_augmented"
+  ],
+  "measurements": [
+    {
+      "what": "single model (autsl_augmented_v2), forward pass",
+      "n": 200,
+      "mean_ms": 4.291002000099979,
+      "sd_ms": 0.7255534390421658,
+      "median_ms": 4.197250003926456,
+      "p95_ms": 5.554430004849564,
+      "min_ms": 2.8986000106669962,
+      "max_ms": 6.679000012809411
+    },
+    {
+      "what": "  autsl_augmented_v2",
+      "n": 200,
+      "mean_ms": 4.060227498121094,
+      "sd_ms": 0.6060958164447492,
+      "median_ms": 4.046849993756041,
+      "p95_ms": 5.08500501018716,
+      "min_ms": 2.7910000062547624,
+      "max_ms": 5.911399988690391
+    },
+    {
+      "what": "  autsl_t50_full_run2",
+      "n": 200,
+      "mean_ms": 5.260743499384262,
+      "sd_ms": 2.3071386688898516,
+      "median_ms": 4.966450011124834,
+      "p95_ms": 6.7177150063798745,
+      "min_ms": 3.4029000089503825,
+      "max_ms": 30.543700006091967
+    },
+    {
+      "what": "  autsl_t50_optimized",
+      "n": 200,
+      "mean_ms": 4.424018002609955,
+      "sd_ms": 0.8239704541502243,
+      "median_ms": 4.441550016053952,
+      "p95_ms": 5.715684989991131,
+      "min_ms": 2.8316000243648887,
+      "max_ms": 7.6561999740079045
+    },
+    {
+      "what": "  autsl_v3_augmented",
+      "n": 200,
+      "mean_ms": 4.146242499555228,
+      "sd_ms": 0.6701600989651952,
+      "median_ms": 4.110449997824617,
+      "p95_ms": 5.225644999882206,
+      "min_ms": 2.833900012774393,
+      "max_ms": 5.765299982158467
+    },
+    {
+      "what": "4-model ensemble, as the API runs it",
+      "n": 200,
+      "mean_ms": 21.700293000321835,
+      "sd_ms": 3.353928335937176,
+      "median_ms": 21.252599995932542,
+      "p95_ms": 26.388335006777194,
+      "min_ms": 16.58969998243265,
+      "max_ms": 40.32659999211319
+    }
+  ]
+}

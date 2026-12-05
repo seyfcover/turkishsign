@@ -1,0 +1,16 @@
+{
+  "name": "TurkishSign — Türk İşaret Dili Tanıma",
+  "short_name": "TurkishSign",
+  "description": "Kamera ile gerçek zamanlı Türk İşaret Dili tanıma; 226 işaret.",
+  "lang": "tr",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a0e1a",
+  "theme_color": "#4f46e5",
+  "icons": [
+    { "src": "/assets/logo64.png", "sizes": "64x64", "type": "image/png" },
+    { "src": "/assets/logo128.png", "sizes": "128x128", "type": "image/png" },
+    { "src": "/assets/logo256.png", "sizes": "256x256", "type": "image/png" },
+    { "src": "/assets/logo512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

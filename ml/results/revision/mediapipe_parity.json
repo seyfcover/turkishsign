@@ -1,0 +1,29 @@
+{
+  "videos": [
+    "signer14_sample100_color.mp4",
+    "signer27_sample378_color.mp4",
+    "signer30_sample476_color.mp4",
+    "signer34_sample553_color.mp4",
+    "signer39_sample635_color.mp4"
+  ],
+  "frames": 298,
+  "landmark_slots": 22350,
+  "detected_by_both": 20355,
+  "detected_by_python_only": 294,
+  "detected_by_js_only": 294,
+  "mask_agreement_percent": 97.37,
+  "abs_diff_x_mean": 0.0033147751684711245,
+  "abs_diff_y_mean": 0.005482673142823679,
+  "abs_diff_xy_mean": 0.007068814777052154,
+  "abs_diff_xy_median": 0.0027062465509603856,
+  "abs_diff_xy_p95": 0.028696812392996412,
+  "warmup_frames_excluded": 5,
+  "js_first_frame_ms": 10160.0,
+  "python_ms_mean": 37.527821843040336,
+  "python_ms_median": 35.203600011300296,
+  "js_ms_mean": 32.50921501722759,
+  "js_ms_median": 31.299999982118607,
+  "js_ms_p95": 36.33999999165535,
+  "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3050 Ti Laptop GPU (0x000025A0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36"
+}

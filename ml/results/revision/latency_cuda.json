@@ -1,0 +1,83 @@
+{
+  "device": "cuda",
+  "cpu": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+  "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+  "torch": "2.11.0+cu128",
+  "torch_threads": 6,
+  "platform": "Windows-11-10.0.26300-SP0",
+  "warmup": 20,
+  "repeats": 200,
+  "input_shape": [
+    1,
+    50,
+    300
+  ],
+  "models": [
+    "autsl_augmented_v2",
+    "autsl_t50_full_run2",
+    "autsl_t50_optimized",
+    "autsl_v3_augmented"
+  ],
+  "measurements": [
+    {
+      "what": "single model (autsl_augmented_v2), forward pass",
+      "n": 200,
+      "mean_ms": 2.0099774994014297,
+      "sd_ms": 0.33041143065910555,
+      "median_ms": 1.919099988299422,
+      "p95_ms": 2.719659985450562,
+      "min_ms": 1.5993999841157347,
+      "max_ms": 3.351999999722466
+    },
+    {
+      "what": "  autsl_augmented_v2",
+      "n": 200,
+      "mean_ms": 2.0536645002721343,
+      "sd_ms": 0.39728422036744543,
+      "median_ms": 1.9502499926602468,
+      "p95_ms": 2.8051699977368116,
+      "min_ms": 1.581899996381253,
+      "max_ms": 4.09810000564903
+    },
+    {
+      "what": "  autsl_t50_full_run2",
+      "n": 200,
+      "mean_ms": 2.008027500269236,
+      "sd_ms": 0.329781853776562,
+      "median_ms": 1.9498499896144494,
+      "p95_ms": 2.660539995122235,
+      "min_ms": 1.5826000017113984,
+      "max_ms": 3.425000002607703
+    },
+    {
+      "what": "  autsl_t50_optimized",
+      "n": 200,
+      "mean_ms": 1.9737355007964652,
+      "sd_ms": 0.31073469759683203,
+      "median_ms": 1.9109000131720677,
+      "p95_ms": 2.648165017308201,
+      "min_ms": 1.5733000182081014,
+      "max_ms": 3.624600009061396
+    },
+    {
+      "what": "  autsl_v3_augmented",
+      "n": 200,
+      "mean_ms": 2.2303760012437124,
+      "sd_ms": 0.6394613459396702,
+      "median_ms": 2.0262000034563243,
+      "p95_ms": 3.8306500035105273,
+      "min_ms": 1.583100005518645,
+      "max_ms": 4.891999997198582
+    },
+    {
+      "what": "4-model ensemble, as the API runs it",
+      "n": 200,
+      "mean_ms": 10.738161499466514,
+      "sd_ms": 2.060576104721191,
+      "median_ms": 10.171799993258901,
+      "p95_ms": 13.812230016628742,
+      "min_ms": 8.278199995402247,
+      "max_ms": 23.152100009610876
+    }
+  ]
+}
